@@ -239,52 +239,52 @@
         <tr>
           <td><strong>1K / 256</strong></td>
           <td class="num"><strong>256</strong></td>
-          <td class="num" style="color: var(--green); font-weight: 700;">5,065 (+9.9%)</td>
-          <td class="num">4,609</td>
-          <td class="num" style="color: var(--green); font-weight: 700;">4,634 ms (-7.1%)</td>
-          <td class="num">4,985 ms</td>
-          <td class="num" style="color: var(--green); font-weight: 700;">32.24 ms (-10.1%)</td>
-          <td class="num">35.87 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">6,519 (+41.5%)</td>
+          <td class="num">4,607</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">3,104 ms (-37.9%)</td>
+          <td class="num">4,998 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">26.91 ms (-24.9%)</td>
+          <td class="num">35.84 ms</td>
+        </tr>
+        <tr>
+          <td><strong>1K / 256</strong></td>
+          <td class="num"><strong>512</strong></td>
+          <td class="num" style="color: var(--green); font-weight: 700;">7,420 (+45.9%)</td>
+          <td class="num">5,085</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">5,894 ms (-38.9%)</td>
+          <td class="num">9,649 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">45.51 ms (-27.3%, &lt;50ms!)</td>
+          <td class="num">62.61 ms</td>
         </tr>
         <tr>
           <td><strong>4K / 256</strong></td>
           <td class="num"><strong>64</strong></td>
-          <td class="num">1,207</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">1,790 (+44.9%)</td>
           <td class="num">1,235</td>
-          <td class="num" style="color: var(--green); font-weight: 700;">5,416 ms (-3.8%)</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">3,249 ms (-42.3%)</td>
           <td class="num">5,631 ms</td>
-          <td class="num">31.97 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">23.12 ms (-22.7%)</td>
           <td class="num">29.89 ms</td>
         </tr>
         <tr>
           <td><strong>4K / 256</strong></td>
-          <td class="num"><strong>128</strong></td>
-          <td class="num">1,357</td>
-          <td class="num">1,374</td>
-          <td class="num" style="color: var(--green); font-weight: 700;">9,893 ms (-6.1%)</td>
-          <td class="num">10,541 ms</td>
-          <td class="num">55.75 ms</td>
-          <td class="num">52.03 ms</td>
-        </tr>
-        <tr>
-          <td><strong>4K / 256</strong></td>
           <td class="num"><strong>256</strong></td>
-          <td class="num">1,367</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">1,955 (+38.3%)</td>
           <td class="num">1,414</td>
-          <td class="num">21,067 ms</td>
-          <td class="num">19,991 ms</td>
-          <td class="num" style="color: var(--green); font-weight: 700;">64.73 ms (1.59x)</td>
-          <td class="num">102.95 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">13,613 ms (-32.9%)</td>
+          <td class="num">20,285 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">48.47 ms (2.10x, &lt;50ms!)</td>
+          <td class="num">101.77 ms</td>
         </tr>
         <tr>
           <td><strong>256 / 1K</strong></td>
-          <td class="num"><strong>128</strong></td>
-          <td class="num">6,463</td>
-          <td class="num">10,510</td>
-          <td class="num">1,039 ms</td>
-          <td class="num">908 ms</td>
-          <td class="num">14.34 ms</td>
-          <td class="num">11.28 ms</td>
+          <td class="num"><strong>512</strong></td>
+          <td class="num" style="color: var(--green); font-weight: 700;">18,364 (+15.5%)</td>
+          <td class="num">15,905</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">1,963 ms (-29.7%)</td>
+          <td class="num">2,794 ms</td>
+          <td class="num" style="color: var(--green); font-weight: 700;">25.83 ms (-12.0%)</td>
+          <td class="num">29.34 ms</td>
         </tr>
       </tbody>
     </table>
@@ -545,6 +545,29 @@
     </div>
   </div>
 
+  <!-- STEP 7-9: PALLAS + COMPACT PREFILL + PREFILL PING-PONG -->
+  <div class="card">
+    <h2><span class="badge badge-green">Steps 7 to 9</span> Custom 2-Way Pallas Ring AG, Local-Compact Prefill &amp; Prefill Ping-Pong</h2>
+    <div class="grid-2">
+      <div class="box box-keep">
+        <h3>What Unlocked +45.9% Over Colocated</h3>
+        <ul>
+          <li><strong>Step 7 — Local-Compact Prefill (<code>AFD_COMPACT_PREFILL=1</code>):</strong> Each Expert chip only owns 32/128 experts, so 75% of <code>sglang-jax</code>'s <code>T×8</code> prefill table is zeros. Filtering to local hits before <code>gmm_v2</code> + scatter-adding with <code>jax.lax.optimization_barrier</code> (bypassing a <code>libtpu</code> <code>ScatterEmitter</code> crash) cuts <code>T=16,384</code> <code>_unpermute</code> from <strong>326 ms to 113 ms (2.88x)</strong>.</li>
+          <li><strong>Step 8 — Custom 2-Way Fused Pallas Ring AG + <code>q_proj</code> (<code>AFD_PALLAS_RING_AG=1</code>):</strong> Uses <code>pltpu.make_async_remote_copy</code> in 4 bidirectional hops around the <code>row_snake</code> ring while the MXU computes <code>q_proj</code> in VMEM — hiding <strong>97.4%</strong> of matmul time standalone (+25.6% vs XLA) and jumping <code>1K/256 c=512</code> from 5,520 to <strong>6,380 tok/s (+25.5% vs colocated)</strong> and <code>256/1K c=512</code> to <strong>18,364 tok/s (+15.5%)</strong>.</li>
+          <li><strong>Step 9 — Prefill AFD Ping-Pong (<code>AFD_PREFILL_PINGPONG=1</code>):</strong> Splits prefill token batches into <code>M0=[0, T/2)</code> and <code>M1=[T/2, T)</code> while preserving exact causal KV ordering (<code>M0</code> writes <code>kv_mid</code> before <code>M1</code> reads it) so Attention and Experts overlap on prefill too — pushing <code>1K/256 c=512</code> to <strong>7,420 tok/s (+45.9%, 45.51 ms TPOT &lt; 50 ms SLO!)</strong> and <code>4K/256 c=256</code> to <strong>1,955 tok/s (+38.3%, 48.47 ms TPOT &lt; 50 ms SLO!)</strong>.</li>
+        </ul>
+      </div>
+      <div class="box box-drop">
+        <h3>Tested &amp; Ruled Out</h3>
+        <ul>
+          <li><strong>1-Way Pallas Ring AG (7 hops):</strong> Uses half the ring links; 15.4% slower than XLA's built-in 2-way ring.</li>
+          <li><strong>2-Way Pallas Ring Reduce-Scatter:</strong> Extra VMEM load/add traffic per hop cancels overlap (+0.6% standalone) — kept XLA <code>psum_scatter</code>.</li>
+          <li><strong>Runtime QKV Concatenation:</strong> Copying 20 MB/layer inside every decode step lost 1% vs zero-copy <code>Q</code>-only fusion.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
   <!-- WHAT IS NEXT -->
   <div class="card">
     <h2>Next Directions (Beyond 8 Chips)</h2>
@@ -558,11 +581,7 @@
       <tbody>
         <tr>
           <td><strong>Multi-host <code>v6e-16</code> (<code>12A:4E</code> / <code>8A:8E</code>)</strong></td>
-          <td>Scales Attention to 75% of chips on a 4x4 wraparound torus while keeping the same 4 Expert chips.</td>
-        </tr>
-        <tr>
-          <td><strong>Custom Pallas ICI RDMA (<code>make_async_remote_copy</code>)</strong></td>
-          <td>Overlaps the remaining 3.2 ms/step Ping-Pong collective transfer behind compute (+20% to +30% decode upside).</td>
+          <td>Scales Attention to 75% of chips on a 4x4 wraparound torus while keeping the same 4 Expert chips (blocked only on GCP IAM <code>tpu.nodes.create</code>).</td>
         </tr>
       </tbody>
     </table>
