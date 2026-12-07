@@ -60,7 +60,7 @@ def run_local_expert(
         n_local = w0.shape[0]
         n_real_experts = mlp.num_experts - mlp._afd_expert_offset
         n_exp_chips = max(1, n_real_experts // n_local)
-        cap = int(n_tok * top_k // n_exp_chips * 1.5)
+        cap = int(n_tok * top_k // n_exp_chips * 2.0)
         if cap < n_tok * top_k:
             flat_ids = ids_shifted.reshape(-1)
             local_start = rank * n_local
