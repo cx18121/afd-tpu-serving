@@ -2,8 +2,14 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <title>AFD on TPU v6e: midpoint</title>
+        <title>Improving the LLM serving Pareto frontier with AFD on TPUs</title>
         <style>
+            :root {
+                --ink: #111827;
+                --muted: #475569;
+                --surface-2: #f1f5f9;
+                --navy: #27324a;
+            }
             @page {
                 size: 42in 40in;
                 margin: 0;
@@ -18,51 +24,47 @@
                 height: 40in;
             }
             body {
-                font-family: Arial, Helvetica, sans-serif;
-                color: #1d1d1f;
-                font-size: 0.47in;
-                line-height: 1.3;
+                font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+                color: var(--ink);
+                font-size: 0.45in;
+                line-height: 1.34;
                 display: flex;
                 flex-direction: column;
+                background: #ffffff;
             }
             header {
-                color: #1d1d1f;
-                padding: 0.5in 0.8in 0.4in;
+                padding: 0.5in 0.8in 0.3in;
                 text-align: center;
             }
             h1 {
-                font-size: 1.2in;
+                font-size: 1.18in;
                 line-height: 1.05;
-                margin: 0 0 0.18in;
-            }
-            header .sub {
-                font-size: 0.5in;
-                margin-top: 0.18in;
-                opacity: 0.92;
+                letter-spacing: -0.02em;
+                margin: 0 0 0.16in;
             }
             header .who {
-                font-size: 0.6in;
-                line-height: 1.35;
-                color: #1d1d1f;
+                font-size: 0.56in;
+                color: var(--muted);
             }
             main {
                 flex: 1;
                 min-height: 0;
                 display: grid;
-                grid-template-columns: 14in 1fr 1fr;
-                column-gap: 0.8in;
-                padding: 0.7in 0.8in 0.6in;
+                grid-template-columns: 12.9in 13.5in 1fr;
+                column-gap: 0.85in;
+                padding: 0.45in 0.8in 0.6in;
             }
             .col {
                 display: flex;
                 flex-direction: column;
+                justify-content: space-between;
                 min-height: 0;
             }
             section {
                 display: flex;
                 flex-direction: column;
                 min-height: 0;
-                margin-bottom: 0.55in;
+                margin-bottom: 0.42in;
             }
             section:last-child {
                 margin-bottom: 0;
@@ -71,49 +73,57 @@
                 flex: 1;
             }
             h2 {
-                color: #1f3a5f;
+                color: var(--navy);
                 text-align: left;
-                font-size: 0.68in;
+                font-size: 0.62in;
                 line-height: 1.15;
                 font-weight: 700;
-                margin: 0 0 0.35in;
-                padding: 0 0 0.1in;
-                border-bottom: 0.07in solid #1f3a5f;
+                word-spacing: 0.04em;
+                margin: 0 0 0.26in;
+                padding: 0 0 0.09in;
+                border-bottom: 0.06in solid var(--navy);
             }
             p {
-                margin: 0 0 0.2in;
+                margin: 0 0 0.18in;
             }
             ul {
-                margin: 0 0 0.2in;
-                padding-left: 0.45in;
+                margin: 0;
+                padding-inline-start: 0.42in;
             }
             li {
                 margin-bottom: 0.16in;
             }
-            b.r {
-                color: #b31b1b;
-            }
-            .muted {
-                color: #5f6368;
-            }
-            .cap {
-                font-size: 0.4in;
-                color: #5f6368;
-                margin: 0.25in 0 0.25in;
-                line-height: 1.3;
+            li:last-child {
+                margin-bottom: 0;
             }
             code {
                 font-family: Menlo, monospace;
-                font-size: 0.85em;
+                font-size: 0.84em;
+                background: var(--surface-2);
+                padding: 0.01in 0.03in;
+                border-radius: 0.05in;
+            }
+            .lede {
+                color: var(--muted);
+                margin: -0.06in 0 0.16in;
+            }
+            .diag {
+                margin: 0.4in 0 0.14in;
+            }
+            h2 + .diag {
+                margin-top: 0.08in;
+            }
+            .diag svg {
+                display: block;
+                width: 100%;
+                height: auto;
             }
             .fig {
+                flex: 1;
                 min-height: 0;
                 display: flex;
-                align-items: flex-start;
+                align-items: center;
                 justify-content: center;
-            }
-            .fig.flex {
-                flex: 1;
             }
             .fig img {
                 width: 100%;
@@ -121,366 +131,81 @@
                 object-fit: contain;
                 object-position: top;
             }
-
-            table.t {
-                border-collapse: collapse;
-                width: 100%;
-                font-size: 0.44in;
-            }
-            table.t th,
-            table.t td {
-                border: 0.015in solid #c4c9d0;
-                padding: 0.13in 0.2in;
-                text-align: left;
-                vertical-align: middle;
-            }
-            table.t th {
-                background: #eef1f5;
-                font-weight: 700;
-            }
-            table.t tr.used td {
-                background: #e3f1e7;
-                font-weight: 700;
-            }
-            table.t td + td {
-                white-space: nowrap;
-            }
-            .cmp {
-                display: grid;
-                grid-template-columns: 2.2in 1fr;
-                row-gap: 0.4in;
-                column-gap: 0.3in;
-                align-items: center;
-                margin: 0.2in 0 0.15in;
-            }
-            .cmp .lab {
-                font-weight: 700;
-                font-size: 0.46in;
-                line-height: 1.15;
-            }
-            .row {
-                display: flex;
-                gap: 0.1in;
-                align-items: stretch;
-            }
-            .row .gap {
-                width: 0.55in;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                color: #5f6368;
-                font-size: 0.5in;
-            }
-            .c {
-                flex: 1;
-                border-radius: 0.03in;
-                overflow: hidden;
-                display: flex;
-                flex-direction: column;
-                color: #1d1d1f;
-                font-size: 0.36in;
-                text-align: center;
-                line-height: 1;
-            }
-            .c div {
-                flex: 1;
-                padding: 0.42in 0;
-            }
-            .A {
-                background: #dbe6f4;
-                border: 0.025in solid #2b5c9e;
-            }
-            .E {
-                background: #dcefe3;
-                border: 0.025in solid #2e8b57;
-            }
-            .c .A + .E {
-                border-top: none;
-            }
-            .key {
-                font-size: 0.38in;
-                color: #5f6368;
-            }
-            .key i {
-                display: inline-block;
-                width: 0.3in;
-                height: 0.3in;
-                border-radius: 0.05in;
-                vertical-align: -0.03in;
-                margin-right: 0.1in;
-            }
-          .col > section.bottom { flex: none; height: var(--bottom-h); margin-top: auto; margin-bottom: 0; }
-  :root { --bottom-h: 8.84in; }
 </style>
     </head>
     <body>
         <header>
             <h1>Improving the LLM serving Pareto frontier with AFD on TPUs</h1>
-            <div class="who">
-                Charlie Xue, Akhil Chilaka, Rohan Anne, Jerry Ji
-            </div>
+            <div class="who">Charlie Xue, Rohan Anne, Akhil Chilaka, Jerry Ji</div>
         </header>
 
         <main>
             <div class="col">
                 <section>
-                    <h2>Motivation</h2>
+                    <h2>Attention&ndash;FFN disaggregation (AFD)</h2>
+                    <div class="diag"><svg viewBox="3 0 800 384" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif"><defs><marker id="an" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#27324a"/></marker><marker id="ar" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#d62728"/></marker></defs><rect x="4" y="8" width="186" height="92" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="97.0" y="63" font-size="26" fill="#144d75" text-anchor="middle" font-weight="500">Attention</text><rect x="206" y="8" width="186" height="92" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="299.0" y="63" font-size="26" fill="#144d75" text-anchor="middle" font-weight="500">Attention</text><rect x="408" y="8" width="186" height="92" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="501.0" y="63" font-size="26" fill="#144d75" text-anchor="middle" font-weight="500">Attention</text><rect x="610" y="8" width="186" height="92" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="703.0" y="63" font-size="26" fill="#144d75" text-anchor="middle" font-weight="500">Attention</text><rect x="4" y="232" width="186" height="92" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="97.0" y="272" font-size="26" fill="#a65309" text-anchor="middle" font-weight="500">Experts</text><text x="97.0" y="304" font-size="23" fill="#a65309" text-anchor="middle">1–32</text><rect x="206" y="232" width="186" height="92" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="299.0" y="272" font-size="26" fill="#a65309" text-anchor="middle" font-weight="500">Experts</text><text x="299.0" y="304" font-size="23" fill="#a65309" text-anchor="middle">33–64</text><rect x="408" y="232" width="186" height="92" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="501.0" y="272" font-size="26" fill="#a65309" text-anchor="middle" font-weight="500">Experts</text><text x="501.0" y="304" font-size="23" fill="#a65309" text-anchor="middle">65–96</text><rect x="610" y="232" width="186" height="92" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="703.0" y="272" font-size="26" fill="#a65309" text-anchor="middle" font-weight="500">Experts</text><text x="703.0" y="304" font-size="23" fill="#a65309" text-anchor="middle">97–128</text><line x1="100" y1="106" x2="100" y2="226" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><text x="122" y="170" font-size="24" fill="#27324a" text-anchor="start" font-weight="600">all-gather tokens</text><line x1="700" y1="226" x2="700" y2="106" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><text x="678" y="170" font-size="24" fill="#27324a" text-anchor="end" font-weight="600">reduce-scatter outputs</text><text x="400" y="370" font-size="23" fill="#5b6474" text-anchor="middle">Repeated in all 48 layers</text></svg></div>
                     <ul>
-                        <li>
-                            In a mixture-of-experts (MoE) model,
-                            attention&rsquo;s cost grows with the number and
-                            length of requests, since it works over each
-                            request&rsquo;s KV cache.
-                        </li>
-                        <li>
-                            The experts hold most of the weights and are shared
-                            by all requests, but each token uses only a few, so
-                            they run efficiently only when many tokens are
-                            batched together.
-                        </li>
-                        <li>
-                            Colocated serving runs both on every chip and must
-                            scale them together, while attention&ndash;FFN
-                            disaggregation (AFD) gives attention and the expert (FFN) layers their own chips.
-                        </li>
-                        <li>
-                            On GPUs, ByteDance&rsquo;s MegaScale-Infer uses AFD
-                            to get up to 1.9&times; higher throughput per GPU,
-                            and we are testing whether AFD works on TPUs.
-                        </li>
+                        <li><b>Idea:</b> attention is bound by KV-cache reads and grows with context length, but MoE experts are efficient only at large batch sizes. AFD puts them on separate chips so each can be batched and scaled on its own. On GPUs, ByteDance&rsquo;s MegaScale&#8209;Infer uses AFD to get up to 1.9&times; higher throughput per GPU, and we build and optimize AFD for TPUs.</li>
+                        <li><b>Setup:</b> we serve Qwen3-30B-A3B, a 128-expert MoE with top-8 routing, on 8 TPU v6e chips and compare against colocated serving on 4 replicas of 2 chips, where each chip holds 16 experts with 8&#8209;bit weights.</li>
                     </ul>
-                    <div class="cmp">
-                        <div class="lab">Colocated</div>
-                        <div class="row">
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                            <div class="c">
-                                <div class="A">attn</div>
-                                <div class="E">16 exp</div>
-                            </div>
-                        </div>
-                        <div class="lab">AFD</div>
-                        <div class="row">
-                            <div class="c"><div class="A">attn</div></div>
-                            <div class="c"><div class="A">attn</div></div>
-                            <div class="c"><div class="A">attn</div></div>
-                            <div class="c"><div class="A">attn</div></div>
-                            <div class="gap">&harr;</div>
-                            <div class="c"><div class="E">32 exp</div></div>
-                            <div class="c"><div class="E">32 exp</div></div>
-                            <div class="c"><div class="E">32 exp</div></div>
-                            <div class="c"><div class="E">32 exp</div></div>
-                        </div>
-                    </div>
                 </section>
+
                 <section>
-                    <h2>Why TPUs make this difficult</h2>
-                    <p>
-                        torch_tpu, the PyTorch backend that vLLM uses on TPUs,
-                        compiles each step into one program that every chip
-                        runs, and chips exchange data only through collectives
-                        that all of them call together. AFD needs the two groups
-                        to do different work, and our first attempts failed:
-                    </p>
+                    <h2>Why our first AFD was slow</h2>
+                    <p>Our midpoint AFD on vLLM (<code>torch_tpu</code>) trailed colocated serving by 44% at 128 users. It had 3 main problems:</p>
                     <ul>
-                        <li>
-                            Giving each group its own program made the
-                            collectives they share hang.
-                        </li>
-                        <li>
-                            torch_tpu doesn&rsquo;t support a runtime branch
-                            (<code>torch.cond</code>) that would let one program
-                            choose a role.
-                        </li>
-                        <li>
-                            An all-to-all that sends different amounts to each
-                            chip, as AFD&rsquo;s exchange needs, doesn&rsquo;t
-                            compile.
-                        </li>
-                        <li>
-                            Sending tokens chip to chip outside the compiled
-                            step works, but takes 1.3&nbsp;ms per layer, about
-                            90 times slower.
-                        </li>
+                        <li><b>Wasted work:</b> <code>torch_tpu</code> has no runtime branching, so expert chips also ran attention on padding.</li>
+                        <li><b>Serialization:</b> the two chip groups took turns, so each sat idle for half of every layer.</li>
+                        <li><b>Slow exchange:</b> the all-gather passes tokens chip to chip around a ring, and our ring order forced two 4-hop jumps across the 2&times;4 chip mesh.</li>
                     </ul>
-                    <p>
-                        We ended up running the same program on every chip and
-                        passing each chip&rsquo;s role in as data.
-                    </p>
                 </section>
-                <section class="bottom">
-                    <h2>Cost of the token exchange</h2>
-                    <p>
-                        In every layer, AFD sends each token from the attention
-                        chips to the expert chips and brings the results back.
-                        With the shared program, this takes 13 to 23% of the
-                        time of a colocated layer (<b class="r">red</b> vs
-                        <span class="muted">grey</span>). For AFD to break even, it has to save at least that much time elsewhere.
-                    </p>
-                    <div class="fig flex">
-                        <img
-                            data-fig="fig_exchange"
-                            src="fig_exchange.svg"
-                            alt="Exchange cost per layer vs a colocated layer"
-                        />
+
+                <section class="grow">
+                    <h2>What each step added</h2>
+                    <p class="lede">Output throughput at 128 users, 1K in / 256 out (tokens/s)</p>
+                    <div class="fig">
+                        <img data-fig="fig_ablation" src="fig_ablation.svg" alt="Throughput after each fix at 128 users, from 3,163 to 5,180 tokens/s against colocated 4,284" />
                     </div>
                 </section>
             </div>
 
             <div class="col">
-                <section class="grow">
-                    <h2>Our design</h2>
-                    <div class="fig flex">
-                        <img
-                            data-fig="fig_roles"
-                            src="fig_roles.svg"
-                            alt="One MoE layer: what each chip does"
-                        />
-                    </div>
+                <section>
+                    <h2>1. Removing wasted work</h2>
+                    <div class="diag"><svg viewBox="3 0 800 262" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif"><defs><marker id="an" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#27324a"/></marker><marker id="ar" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#d62728"/></marker></defs><text x="4" y="30" font-size="25" fill="#111827" text-anchor="start" font-weight="600">Before</text><text x="112" y="30" font-size="23" fill="#5b6474" text-anchor="start">time on one expert chip per layer</text><rect x="5" y="47" width="358" height="66" rx="3" fill="#ffffff" stroke="#aab3c0" stroke-width="1.6" stroke-dasharray="6,5"/><text x="184.0" y="88.0" font-size="22" fill="#5b6474" text-anchor="middle">attention on padding</text><rect x="373" y="47" width="328" height="66" rx="3" fill="#ffcea3" stroke="#a65309" stroke-width="2"/><text x="537.0" y="88.0" font-size="23" fill="#a65309" text-anchor="middle" font-weight="500">experts</text><text x="4" y="170" font-size="25" fill="#111827" text-anchor="start" font-weight="600">After</text><text x="98" y="170" font-size="23" fill="#5b6474" text-anchor="start">expert chips skip attention</text><rect x="5" y="187" width="328" height="66" rx="3" fill="#ffcea3" stroke="#a65309" stroke-width="2"/><text x="169.0" y="228.0" font-size="23" fill="#a65309" text-anchor="middle" font-weight="500">experts</text></svg></div>
                     <ul>
-                        <li>
-                            We serve Qwen3-30B-A3B, an MoE model with 128
-                            experts and 58&nbsp;GB of expert weights, on 8 TPU
-                            v6e chips with vLLM.
-                        </li>
-                        <li>
-                            vLLM runs two copies of the model on 4 chips each
-                            (<span style="white-space: nowrap"
-                                >DP=2&#8239;&times;&#8239;TP=4</span
-                            >), and both copies execute the same compiled
-                            program in lockstep.
-                        </li>
-                        <li>
-                            We send every request to the first copy and give its
-                            chips an empty expert range, so they skip the expert
-                            work and act as attention chips, though they still
-                            load expert weights.
-                        </li>
-                        <li>
-                            The second copy gets no requests, so its chips act
-                            as expert chips, each holding 32 of the 128 experts.
-                        </li>
-                        <li>
-                            Tokens reach the expert chips and come back through
-                            vLLM&rsquo;s existing all-gather and reduce-scatter,
-                            shown as the red rows.
-                        </li>
-                        <li>
-                            The grey cells are wasted work, since the expert
-                            chips run attention on padding and the attention
-                            chips sit idle while the experts run.
-                        </li>
+                        <li>We rebuilt AFD in pure JAX (<code>sglang-jax</code>) and used <code>lax.cond</code> so each chip branches on its role and expert chips skip attention.</li>
+                        <li>In prefill, each expert chip gathers only the routes to its own 32 experts instead of all 8 per token, so reassembling expert outputs is 2.9&times; faster.</li>
                     </ul>
                 </section>
-                <section class="bottom">
-                    <h2>Checking correctness</h2>
-                    <p>
-                        AFD answers all 4 of our test prompts correctly, such as
-                        <span style="white-space: nowrap"
-                            >&ldquo;What is
-                            17&nbsp;&times;&nbsp;23?&rdquo;</span
-                        >
-                        With greedy decoding, its output also matches colocated
-                        serving word for word until the model sees two almost
-                        equally likely next words, where tiny bf16 rounding
-                        differences can flip the choice:
-                    </p>
-                    <table class="t">
-                        <tr>
-                            <th>Prompt</th>
-                            <th>AFD</th>
-                            <th>Colocated</th>
-                        </tr>
-                        <tr>
-                            <td>
-                                &ldquo;In 1969, the Apollo 11 mission&rdquo;
-                            </td>
-                            <td><b>marked</b> (0.239)</td>
-                            <td><b>achieved</b> (0.239)</td>
-                        </tr>
-                        <tr>
-                            <td>
-                                &ldquo;The three laws of thermodynamics are
-                                the&rdquo;
-                            </td>
-                            <td><b>foundation</b> (0.233)</td>
-                            <td><b>most</b> (0.206)</td>
-                        </tr>
-                    </table>
+
+                <section>
+                    <h2>2. Overlapping the two groups</h2>
+                    <div class="diag"><svg viewBox="3 0 800 390" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif"><defs><marker id="an" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#27324a"/></marker><marker id="ar" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#d62728"/></marker></defs><text x="4" y="30" font-size="25" fill="#111827" text-anchor="start" font-weight="600">Before</text><text x="112" y="30" font-size="23" fill="#5b6474" text-anchor="start">one group always waits</text><text x="4" y="88.0" font-size="25" fill="#144d75" text-anchor="start" font-weight="600">Attention</text><text x="4" y="162.0" font-size="25" fill="#a65309" text-anchor="start" font-weight="600">Experts</text><rect x="151" y="49" width="150" height="60" rx="3" fill="#aacbe2" stroke="#144d75" stroke-width="2"/><text x="226.0" y="87.0" font-size="23" fill="#144d75" text-anchor="middle" font-weight="500">layer 1</text><rect x="311" y="49" width="150" height="60" rx="3" fill="#ffffff" stroke="#aab3c0" stroke-width="1.6" stroke-dasharray="6,5"/><text x="386.0" y="87.0" font-size="22" fill="#5b6474" text-anchor="middle">idle</text><rect x="471" y="49" width="150" height="60" rx="3" fill="#aacbe2" stroke="#144d75" stroke-width="2"/><text x="546.0" y="87.0" font-size="23" fill="#144d75" text-anchor="middle" font-weight="500">layer 2</text><rect x="631" y="49" width="150" height="60" rx="3" fill="#ffffff" stroke="#aab3c0" stroke-width="1.6" stroke-dasharray="6,5"/><text x="706.0" y="87.0" font-size="22" fill="#5b6474" text-anchor="middle">idle</text><rect x="151" y="123" width="150" height="60" rx="3" fill="#ffffff" stroke="#aab3c0" stroke-width="1.6" stroke-dasharray="6,5"/><text x="226.0" y="161.0" font-size="22" fill="#5b6474" text-anchor="middle">idle</text><rect x="311" y="123" width="150" height="60" rx="3" fill="#ffcea3" stroke="#a65309" stroke-width="2"/><text x="386.0" y="161.0" font-size="23" fill="#a65309" text-anchor="middle" font-weight="500">layer 1</text><rect x="471" y="123" width="150" height="60" rx="3" fill="#ffffff" stroke="#aab3c0" stroke-width="1.6" stroke-dasharray="6,5"/><text x="546.0" y="161.0" font-size="22" fill="#5b6474" text-anchor="middle">idle</text><rect x="631" y="123" width="150" height="60" rx="3" fill="#ffcea3" stroke="#a65309" stroke-width="2"/><text x="706.0" y="161.0" font-size="23" fill="#a65309" text-anchor="middle" font-weight="500">layer 2</text><text x="4" y="228" font-size="25" fill="#111827" text-anchor="start" font-weight="600">After</text><text x="98" y="228" font-size="23" fill="#5b6474" text-anchor="start">half-size micro-batches A and B alternate</text><text x="4" y="286.0" font-size="25" fill="#144d75" text-anchor="start" font-weight="600">Attention</text><text x="4" y="360.0" font-size="25" fill="#a65309" text-anchor="start" font-weight="600">Experts</text><rect x="151.0" y="247" width="70" height="60" rx="3" fill="#aacbe2" stroke="#144d75" stroke-width="2"/><text x="186.0" y="285.0" font-size="20" fill="#144d75" text-anchor="middle" font-weight="500">A, L1</text><rect x="231.0" y="247" width="70" height="60" rx="3" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="266.0" y="285.0" font-size="20" fill="#144d75" text-anchor="middle" font-weight="500">B, L1</text><rect x="311.0" y="247" width="70" height="60" rx="3" fill="#aacbe2" stroke="#144d75" stroke-width="2"/><text x="346.0" y="285.0" font-size="20" fill="#144d75" text-anchor="middle" font-weight="500">A, L2</text><rect x="391.0" y="247" width="70" height="60" rx="3" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="426.0" y="285.0" font-size="20" fill="#144d75" text-anchor="middle" font-weight="500">B, L2</text><rect x="151.0" y="321" width="70" height="60" rx="3" fill="#ffffff" stroke="#aab3c0" stroke-width="1.6" stroke-dasharray="6,5"/><text x="186.0" y="359.0" font-size="22" fill="#5b6474" text-anchor="middle"></text><rect x="231.0" y="321" width="70" height="60" rx="3" fill="#ffcea3" stroke="#a65309" stroke-width="2"/><text x="266.0" y="359.0" font-size="20" fill="#a65309" text-anchor="middle" font-weight="500">A, L1</text><rect x="311.0" y="321" width="70" height="60" rx="3" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="346.0" y="359.0" font-size="20" fill="#a65309" text-anchor="middle" font-weight="500">B, L1</text><rect x="391.0" y="321" width="70" height="60" rx="3" fill="#ffcea3" stroke="#a65309" stroke-width="2"/><text x="426.0" y="359.0" font-size="20" fill="#a65309" text-anchor="middle" font-weight="500">A, L2</text><rect x="471.0" y="321" width="70" height="60" rx="3" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="506.0" y="359.0" font-size="20" fill="#a65309" text-anchor="middle" font-weight="500">B, L2</text><line x1="560.0" y1="351" x2="786" y2="351" stroke="#27324a" stroke-width="3" stroke-linecap="butt"/><line x1="560.0" y1="339" x2="560.0" y2="363" stroke="#27324a" stroke-width="3" stroke-linecap="butt"/><line x1="786" y1="339" x2="786" y2="363" stroke="#27324a" stroke-width="3" stroke-linecap="butt"/><text x="673.0" y="330" font-size="22" fill="#27324a" text-anchor="middle" font-weight="600">time saved</text></svg></div>
+                    <ul>
+                        <li>Like MegaScale-Infer on GPUs, we split every decode and prefill batch into micro-batches A and B so the experts process one while attention processes the other. In prefill, A writes its KV cache before B reads it, so B&rsquo;s tokens still attend to every earlier token.</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>3. Speeding up the exchange</h2>
+                    <div class="diag"><svg viewBox="3 0 800 314" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif"><defs><marker id="an" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#27324a"/></marker><marker id="ar" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#d62728"/></marker></defs><text x="4" y="30" font-size="25" fill="#111827" text-anchor="start" font-weight="600">Before</text><text x="112" y="30" font-size="23" fill="#5b6474" text-anchor="start">row order</text><text x="418" y="30" font-size="25" fill="#111827" text-anchor="start" font-weight="600">After</text><text x="504" y="30" font-size="23" fill="#5b6474" text-anchor="start">snake order</text><line x1="38.0" y1="88.0" x2="38.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="138.0" y1="88.0" x2="138.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="238.0" y1="88.0" x2="238.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="338.0" y1="88.0" x2="338.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="38.0" y1="88.0" x2="338.0" y2="88.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="38.0" y1="232.0" x2="338.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="450.0" y1="88.0" x2="450.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="550.0" y1="88.0" x2="550.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="650.0" y1="88.0" x2="650.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="750.0" y1="88.0" x2="750.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="450.0" y1="88.0" x2="750.0" y2="88.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><line x1="450.0" y1="232.0" x2="750.0" y2="232.0" stroke="#d9dee6" stroke-width="8" stroke-linecap="butt"/><rect x="6" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="38.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A1</text><rect x="106" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="138.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A2</text><rect x="206" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="238.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A3</text><rect x="306" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="338.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A4</text><rect x="6" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="38.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E1</text><rect x="106" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="138.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E2</text><rect x="206" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="238.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E3</text><rect x="306" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="338.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E4</text><line x1="75" y1="88.0" x2="101" y2="88.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="75" y1="232.0" x2="101" y2="232.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="175" y1="88.0" x2="201" y2="88.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="175" y1="232.0" x2="201" y2="232.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="275" y1="88.0" x2="301" y2="88.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="275" y1="232.0" x2="301" y2="232.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="310" y1="126" x2="66" y2="194" stroke="#d62728" stroke-width="3.5" stroke-linecap="butt" stroke-dasharray="10,8" marker-end="url(#ar)"/><line x1="310" y1="194" x2="66" y2="126" stroke="#d62728" stroke-width="3.5" stroke-linecap="butt" stroke-dasharray="10,8" marker-end="url(#ar)"/><text x="188" y="302" font-size="23" fill="#d62728" text-anchor="middle" font-weight="600">two jumps of 4 hops each</text><rect x="418" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="450.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A1</text><rect x="518" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="550.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A2</text><rect x="618" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="650.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A3</text><rect x="718" y="56" width="64" height="64" rx="4" fill="#e0ecf4" stroke="#144d75" stroke-width="2"/><text x="750.0" y="97.0" font-size="25" fill="#144d75" text-anchor="middle" font-weight="500">A4</text><rect x="418" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="450.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E4</text><rect x="518" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="550.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E3</text><rect x="618" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="650.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E2</text><rect x="718" y="200" width="64" height="64" rx="4" fill="#ffeddd" stroke="#a65309" stroke-width="2"/><text x="750.0" y="241.0" font-size="25" fill="#a65309" text-anchor="middle" font-weight="500">E1</text><line x1="487" y1="88.0" x2="513" y2="88.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="513" y1="232.0" x2="487" y2="232.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="587" y1="88.0" x2="613" y2="88.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="613" y1="232.0" x2="587" y2="232.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="687" y1="88.0" x2="713" y2="88.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="713" y1="232.0" x2="687" y2="232.0" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="750.0" y1="125" x2="750.0" y2="195" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><line x1="450.0" y1="195" x2="450.0" y2="125" stroke="#27324a" stroke-width="4" stroke-linecap="butt" marker-end="url(#an)"/><text x="600" y="302" font-size="23" fill="#27324a" text-anchor="middle" font-weight="600">every hop is one link</text></svg></div>
+                    <ul>
+                        <li>Ordering the ring as a snake puts every hop on a direct link and cuts exchange time by 25%.</li>
+                    </ul>
+                    <div class="diag"><svg viewBox="3 0 800 258" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif"><defs><marker id="an" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#27324a"/></marker><marker id="ar" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="17" refX="10" refY="5" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#d62728"/></marker></defs><text x="4" y="30" font-size="25" fill="#111827" text-anchor="start" font-weight="600">Before</text><text x="112" y="30" font-size="23" fill="#5b6474" text-anchor="start">XLA runs them back to back</text><rect x="5" y="47" width="438" height="64" rx="3" fill="#d6dbe4" stroke="#27324a" stroke-width="2"/><text x="224.0" y="87.0" font-size="23" fill="#27324a" text-anchor="middle" font-weight="500">all-gather B's tokens</text><rect x="451" y="47" width="188" height="64" rx="3" fill="#aacbe2" stroke="#144d75" stroke-width="2"/><text x="545.0" y="87.0" font-size="22" fill="#144d75" text-anchor="middle" font-weight="500">A's Q projection</text><text x="656" y="88" font-size="28" fill="#111827" text-anchor="start" font-weight="600">1.39 ms</text><text x="4" y="168" font-size="25" fill="#111827" text-anchor="start" font-weight="600">After</text><text x="98" y="168" font-size="23" fill="#5b6474" text-anchor="start">overlapped in one Pallas kernel</text><rect x="5" y="185" width="469" height="64" rx="3" fill="#d6dbe4" stroke="#27324a" stroke-width="2"/><text x="136" y="225" font-size="23" fill="#27324a" text-anchor="middle" font-weight="500">all-gather B's tokens</text><rect x="266" y="193" width="200" height="48" rx="2" fill="#aacbe2" stroke="#144d75" stroke-width="2"/><text x="366" y="225" font-size="22" fill="#144d75" text-anchor="middle" font-weight="500">A's Q projection</text><text x="491" y="226" font-size="28" fill="#111827" text-anchor="start" font-weight="600">1.03 ms</text></svg></div>
+                    <ul>
+                        <li>Gathering micro-batch B&rsquo;s tokens does not depend on A&rsquo;s Q projection, so our Pallas kernel runs both at once. It also sends tokens both ways around the ring to match XLA&rsquo;s transfer speed, because our first one-way version was 15% slower.</li>
+                    </ul>
                 </section>
             </div>
 
             <div class="col">
                 <section class="grow">
-                    <h2>Our results</h2>
-                    <div class="fig flex">
-                        <img
-                            data-fig="fig_throughput"
-                            src="fig_throughput.svg"
-                            alt="Output tokens/s vs concurrent requests"
-                        />
+                    <h2>AFD vs. colocated serving</h2>
+                    <div class="fig">
+                        <img data-fig="fig_pareto" src="fig_pareto.svg" alt="Throughput against concurrent users for AFD and colocated serving on three workloads" />
                     </div>
-                    <p style="margin-top: 0.25in">
-                        Against
-                        <span style="white-space: nowrap"
-                            >DP=2&#8239;&times;&#8239;TP=4</span
-                        >, AFD&rsquo;s throughput is 19% lower at 1 request and 44% lower at 128. At
-                        128 requests, AFD also takes twice as long to the first
-                        token (2.0&nbsp;s vs 1.0&nbsp;s) and gives each user 34
-                        tokens/s instead of 61. We think attention is the
-                        bottleneck, since AFD runs all of it on 4 chips instead
-                        of 8.
-                    </p>
-                </section>
-                <section class="bottom">
-                    <h2>Next steps</h2>
-                    <ul>
-                        <li>
-                            Profile one layer of AFD and of colocated serving to
-                            measure what each grey cell costs, and fix the
-                            biggest bottleneck first.
-                        </li>
-                        <li>
-                            Split each batch in half so attention works on one
-                            half while the experts work on the other, as
-                            MegaScale-Infer does on GPUs.
-                        </li>
-                        <li>
-                            Remove the padding work on the expert chips and the
-                            unused expert weights on the attention chips,
-                            freeing memory for more requests.
-                        </li>
-                        <li>
-                            Test giving attention more chips than the experts,
-                            since attention appears to limit AFD at high load.
-                        </li>
-                    </ul>
                 </section>
             </div>
         </main>

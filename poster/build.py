@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Render poster/poster.html to poster/poster.pdf (42 x 40 in).
+"""Build poster/poster.pdf (42 x 40 in).
 
 usage: python3 poster/build.py
-Measures each figure slot (<img data-fig=...>) in the laid-out page, redraws
-the figures at exactly those sizes (make_figures.py), then prints the PDF.
-Fails if any column's content overflows the page.
+Writes poster.html (gen_poster.py), measures each figure slot (<img data-fig=...>)
+in the laid-out page, redraws the charts at exactly those sizes (make_figures.py),
+then prints the PDF. Fails if any column's content overflows the page.
 """
 import json
 import subprocess
@@ -14,9 +14,14 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
+subprocess.run([sys.executable, str(HERE / "gen_poster.py")], check=True)
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    try:
+        browser = p.chromium.launch()
+    except Exception:
+        shells = sorted(Path.home().glob("Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-*/chrome-headless-shell"))
+        browser = p.chromium.launch(executable_path=str(shells[-1])) if shells else p.chromium.launch(executable_path="/Applications/Helium.app/Contents/MacOS/Helium")
     page = browser.new_page(viewport={"width": 42 * 96, "height": 40 * 96})
     page.goto((HERE / "poster.html").as_uri())
     page.wait_for_load_state("networkidle")
@@ -37,4 +42,4 @@ with sync_playwright() as p:
 if overflow:
     print("OVERFLOW (in px at 96/in):", overflow)
     sys.exit(1)
-print("wrote poster/poster.pdf")
+print(f"wrote {HERE / 'poster.pdf'}")

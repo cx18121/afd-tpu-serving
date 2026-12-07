@@ -1,199 +1,130 @@
 #!/usr/bin/env python3
-"""Figures for the midpoint poster, from measured data in results/.
-
-usage: python3 poster/make_figures.py      (writes poster/fig_*.svg)
-
-Each figure is drawn at its printed size in inches, so font sizes below are
-real point sizes on the 48 x 36 in poster.
-"""
 import json
-import re
-import statistics
-from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import FancyBboxPatch  # noqa: E402
+from matplotlib.transforms import blended_transform_factory  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "poster"
-RES = ROOT / "results"
-CHIPS = 8
-BLUE, ORANGE, GREEN, GREY, INK = "#2b5c9e", "#d98a2b", "#2e8b57", "#9aa0a6", "#1d1d1f"
-LAYOUTS = {
-    "tp8_ep": ("Colocated, TP=8", BLUE, "o"),
-    "dp2_tp4_ep": ("Colocated, 2 replicas of TP=4", ORANGE, "s"),
-    "afd_dp2": ("AFD v1, 4 attention + 4 expert chips", GREEN, "^"),
-}
+OUT = Path(__file__).resolve().parent
+
+INK = "#111827"
+NEUTRAL = "#7f7f7f"
+LIGHT = "#dfdfdf"
+NAVY = "#27324a"
+GREEN = "#2ca02c"
+GREEN_DK = "#1d681d"
+GREEN_4 = "#afdbaf"
+RED = "#d62728"
 
 plt.rcParams.update({
-    "font.family": "Arial", "font.size": 30, "axes.labelsize": 32,
-    "xtick.labelsize": 28, "ytick.labelsize": 28, "legend.fontsize": 28,
-    "axes.spines.top": False, "axes.spines.right": False, "axes.linewidth": 2,
-    "xtick.major.width": 2, "ytick.major.width": 2, "xtick.major.size": 8,
-    "ytick.major.size": 8, "svg.fonttype": "path", "svg.hashsalt": "afd-poster", "axes.edgecolor": INK,
-    "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK,
+    "font.family": "Arial",
+    "font.size": 26,
+    "axes.labelsize": 26,
+    "xtick.labelsize": 28,
+    "ytick.labelsize": 28,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.linewidth": 1.8,
+    "xtick.major.width": 1.8,
+    "ytick.major.width": 1.8,
+    "xtick.major.size": 7,
+    "ytick.major.size": 7,
+    "svg.fonttype": "path",
+    "svg.hashsalt": "afd-final",
+    "axes.edgecolor": NEUTRAL,
+    "text.color": INK,
+    "axes.labelcolor": INK,
+    "xtick.color": NEUTRAL,
+    "ytick.color": NEUTRAL,
 })
 
 
-def load():
-    data = defaultdict(lambda: defaultdict(list))  # layout -> c -> [result]
-    for f in RES.glob("*/*/colocated_c*.json"):
-        m = re.match(r"colocated_c(\d+)(?:_r\d+)?\.json$", f.name)
-        if m and f.parent.name in LAYOUTS:
-            data[f.parent.name][int(m.group(1))].append(json.loads(f.read_text()))
-    return data
-
-
-def mean(results, key):
-    return statistics.mean(r[key] for r in results)
-
-
 def save(fig, name):
-    # Fixed salt and no date, so unchanged figures rebuild byte-for-byte.
     fig.savefig(OUT / f"{name}.svg", metadata={"Date": None})
-    (OUT / "preview").mkdir(exist_ok=True)
-    fig.savefig(OUT / "preview" / f"{name}.png", dpi=40)
     plt.close(fig)
 
 
-RED, DARK, LIGHT = "#b31b1b", "#3c4043", "#b0b4b9"
-LIGHT_FILL = {BLUE: "#dbe6f4", GREEN: "#dcefe3", RED: "#f6dada"}
-
-
-def ylabel_top(ax, text):
-    """Horizontal y-axis label above the axis (easier to read than rotated)."""
-    ax.text(0, 1.03, text, transform=ax.transAxes, ha="left", va="bottom", fontsize=30)
-
-
-def throughput(data, size):
-    """Total output tokens/s vs concurrent requests, AFD vs both colocated layouts."""
+def fig_ablation(size):
     fig, ax = plt.subplots(figsize=size)
-    series = [("tp8_ep", "Colocated, TP=8", LIGHT, "--"),
-              ("dp2_tp4_ep", "Colocated, DP=2 × TP=4", DARK, "-"),
-              ("afd_dp2", "AFD v1", RED, "-")]
-    ys = {}
-    for layout, label, color, ls in series:
-        cs = sorted(data[layout])
-        ys[layout] = {c: mean(data[layout][c], "output_throughput") for c in cs}
-        ax.plot(cs, [ys[layout][c] for c in cs], ls=ls, color=color, lw=6, marker="o",
-                ms=16, zorder=3 if layout == "afd_dp2" else 2, label=label)
-    base, afd = ys["dp2_tp4_ep"], ys["afd_dp2"]
-    cs = sorted(afd)
-    ax.fill_between(cs, [afd[c] for c in cs], [base[c] for c in cs], color=RED, alpha=0.08,
-                    lw=0, zorder=1)
-    gaps = {c: afd[c] / base[c] - 1 for c in afd}
-    for c, g in gaps.items():
-        ax.text(c * 1.15, afd[c] - 120, f"{g:.0%}".replace("-", "−"),
-                ha="left", va="top",
-                fontsize=28, color=RED)
-    print("throughput gap vs 2xTP4:", {c: f"{g:.0%}" for c, g in gaps.items()})
-    ax.set_xscale("log", base=2)
-    cs = sorted(afd)
-    ax.set_xticks(cs, [str(c) for c in cs])
-    ax.minorticks_off()
-    ax.set_xlim(0.8, 160)
-    ax.set_ylim(-300, 5800)
-    ax.set_yticks(range(0, 5001, 1000), [f"{v:,}" for v in range(0, 5001, 1000)])
-    handles, labels = ax.get_legend_handles_labels()
-    order = [1, 0, 2]  # DP=2 x TP=4, TP=8, AFD
-    ax.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper left",
-              frameon=False, fontsize=30, handlelength=2.6)
-    ax.set_xlabel("Concurrent requests")
-    ylabel_top(ax, "Output tokens/s, 8 chips")
-    fig.tight_layout()
-    save(fig, "fig_throughput")
-
-
-def exchange(data, size):
-    """Per-layer dispatch+combine cost between chip groups (afd/transfer_test.py,
-    single shared program), median over 3 runs, vs a whole colocated layer."""
-    pts = defaultdict(list)
-    for r in ("afd_xfer", "afd_xfer_run4", "afd_xfer_run6"):
-        for row in json.loads((RES / r / "summary.json").read_text()):
-            if row["design"] == "homo" and row["status"] == "ok":
-                for b, p in row["points"].items():
-                    pts[(row["split"], int(b))].append(p["per_layer_us_attn"])
-    fig, ax = plt.subplots(figsize=size)
-    bs = [1, 8, 32, 128]
-    layer = [mean(data["tp8_ep"][c], "mean_tpot_ms") * 1000 / 48 for c in bs]
-    xfer = [statistics.median(pts[("4:4", b)]) for b in bs]
-    ys = list(range(len(bs)))[::-1]
-    h = 0.62
-    ax.barh(ys, layer, height=h, color="#d5d8dc")
-    ax.barh(ys, xfer, height=h, color=RED)
-    for y, lv, xv in zip(ys, layer, xfer):
-        ax.text(385, y, f"{xv:.0f} of {lv:.0f} µs", va="center", fontsize=26, color=DARK)
-        ax.text(560, y, f"{xv / lv:.0%}", va="center", ha="right", fontsize=28, color=RED,
-                fontweight="bold")
-    print("exchange share of layer:", [f"{x / l:.0%}" for x, l in zip(xfer, layer)])
-    ax.set_yticks(ys, [f"{b} token" + ("s" if b > 1 else "") for b in bs])
-    ax.tick_params(axis="y", length=0, pad=14)
-    ax.set_xlim(0, 565)
-    ax.set_ylim(-0.5, ys[0] + 0.5)
-    ax.set_xticks([])
-    for side in ("left", "bottom"):
-        ax.spines[side].set_visible(False)
-    fig.tight_layout()
-    save(fig, "fig_exchange")
-
-
-def roles(size):
-    """One MoE layer of the shared program (afd/plugin): what each chip does.
-    From the plugin docstring: tokens are all-gathered across the two replicas,
-    experts run, and a reduce-scatter returns each token's partial sums."""
-    fig, ax = plt.subplots(figsize=size)
-    idle = "#e8eaed"
-    rows = [  # label, cells (color, text) per chip or one spanning cell
-        ("Attention", [(BLUE, "attn")] * 4 + [(idle, "pad")] * 4),
-        ("Send tokens", [(RED, "each token is copied to all 4 expert chips|all-gather")]),
-        ("Experts", [(idle, "none")] * 4 + [(GREEN, f"{32 * j}–{32 * j + 31}") for j in range(4)]),
-        ("Return results", [(RED, "each token’s expert outputs are added up\non the attention chips|reduce-scatter")]),
+    coloc = 4284
+    rows = [
+        ("First AFD in JAX", 3163, "−26%", LIGHT),
+        ("+ Role branching", 3639, "−15%", LIGHT),
+        ("+ Snake ring and 8-bit weights", 3893, "−9%", LIGHT),
+        ("+ Decode ping-pong", 4225, "−1%", LIGHT),
+        ("+ Pallas kernel", 4503, "+5%", GREEN_4),
+        ("+ Prefill ping-pong", 5180, "+21%", GREEN),
     ]
-    w, gap = 1.0, 0.12
-    xs = [i * (w + gap) + (0.35 if i >= 4 else 0) for i in range(8)]
-    right = xs[-1] + w
-    for r, (label, cells) in enumerate(rows):
-        y = -r * 1.25
-        ax.text(-0.2, y, label, ha="right", va="center", fontsize=29, fontweight="bold")
-        if len(cells) == 1:
-            color, text = cells[0]
-            ax.add_patch(FancyBboxPatch((0, y - 0.42), right, 0.84,
-                         boxstyle="round,pad=0,rounding_size=0.03", fc=LIGHT_FILL[color],
-                         ec=color, lw=2.5))
-            main, op = text.split("|")
-            ax.text(right / 2, y + 0.1, main, ha="center", va="center", color=INK, fontsize=24,
-                    linespacing=1.35)
-            ax.text(right / 2, y - 0.22, op, ha="center", va="center", color=RED, fontsize=20)
-            continue
-        for x, (color, text) in zip(xs, cells):
-            ax.add_patch(FancyBboxPatch((x, y - 0.45), w, 0.9,
-                         boxstyle="round,pad=0,rounding_size=0.03", fc=LIGHT_FILL.get(color, color),
-                         ec="#bdc1c6" if color == idle else color, lw=2.5,
-                         ls="--" if color == idle else "-"))
-            ax.text(x + w / 2, y, text, ha="center", va="center", fontsize=20 if "–" in text else 24,
-                    color="#80868b" if color == idle else INK)
-    ax.text((xs[0] + xs[3] + w) / 2, 0.85, "4 attention chips", ha="center", fontsize=29, color=BLUE,
-            fontweight="bold")
-    ax.text((xs[4] + xs[7] + w) / 2, 0.85, "4 expert chips", ha="center", fontsize=29, color=GREEN,
-            fontweight="bold")
-    ax.set_xlim(-3.0, right + 0.05)
-    ax.set_ylim(-4.35, 1.35)
+    ys = list(range(len(rows) - 1, -1, -1))
+    top = len(rows) - 0.4
+    ax.plot([coloc, coloc], [-0.5, top], color=NEUTRAL, ls="--", lw=2.6, zorder=2)
+    ax.text(coloc + 120, top + 0.05, "Colocated 4,284", ha="right", va="bottom",
+            fontsize=28, fontweight="bold", color=NEUTRAL)
+    ax.text(8700, top + 0.05, "vs. colocated", ha="right", va="bottom", fontsize=26, color=NEUTRAL)
+    for y, (label, val, delta, color) in zip(ys, rows):
+        ax.barh(y, val, height=0.62, color=color, edgecolor="none", zorder=3)
+        ax.text(-150, y, label, ha="right", va="center", fontsize=30, color=INK)
+        ax.text(140, y, f"{val:,}", ha="left", va="center", fontsize=30, fontweight="bold", zorder=4,
+                color="#ffffff" if color == GREEN else INK)
+        ax.text(8700, y, delta, ha="right", va="center", fontsize=30, fontweight="bold",
+                color=GREEN_DK if delta.startswith("+") else RED)
+    ax.set_xlim(-7000, 8800)
+    ax.set_ylim(-0.5, len(rows) - 0.05)
     ax.axis("off")
-    fig.tight_layout(pad=0.2)
-    save(fig, "fig_roles")
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.97, bottom=0.02)
+    save(fig, "fig_ablation")
+
+
+def fig_pareto(size):
+    users = [16, 64, 128, 256, 384, 512]
+    fig, axes = plt.subplots(3, 1, figsize=size, sharex=True)
+    panels = [
+        ("Default: 1K in / 256 out", [1405, 3586, 5180, 6519, 6723, 7420],
+         [1279, 3196, 4284, 4607, 4796, 5085], [0, 2000, 4000, 6000, 8000], "+46%"),
+        ("Long prompt: 4K in / 256 out", [998, 1790, 1989, 1955, 1975, 2023],
+         [770, 1235, 1375, 1414, 1431, 1426], [0, 500, 1000, 1500, 2000], "+42%"),
+        ("Long output: 256 in / 1K out", [1703, 4922, 8336, 12946, 14696, 18886],
+         [1741, 6045, 10510, 11754, 13408, 15905], [0, 5000, 10000, 15000, 20000], "+19%"),
+    ]
+    for idx, (ax, (title, afd, col, yticks, gain)) in enumerate(zip(axes, panels)):
+        ax.hlines(yticks[1:], 0, 512, color="#e2e8f0", lw=1.6, zorder=0)
+        ax.set_axisbelow(True)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        ax.fill_between(users, col, afd, where=[a >= c for a, c in zip(afd, col)], interpolate=True,
+                        color=GREEN, alpha=0.13, lw=0, zorder=1)
+        ax.fill_between(users, col, afd, where=[a < c for a, c in zip(afd, col)], interpolate=True,
+                        color=RED, alpha=0.12, lw=0, zorder=1)
+        ax.plot(users, col, ls="--", color=NEUTRAL, lw=4.0, marker="s", ms=11, zorder=3, label="Colocated")
+        ax.plot(users, afd, ls="-", color=GREEN, lw=5.6, marker="o", ms=13, zorder=4, label="AFD (ours)")
+        ax.annotate(gain, (users[-1], afd[-1]), xytext=(0, 30), textcoords="offset points",
+                    fontsize=34, fontweight="bold", color=GREEN_DK, ha="center", va="bottom")
+        ax.annotate("AFD (ours)", (users[-1], afd[-1]), xytext=(18, 0), textcoords="offset points",
+                    fontsize=28, fontweight="bold", color=GREEN_DK, ha="left", va="center")
+        ax.annotate("Colocated", (users[-1], col[-1]), xytext=(18, 0), textcoords="offset points",
+                    fontsize=28, color=NEUTRAL, ha="left", va="center")
+        ax.text(0.0, 0.97, title, transform=blended_transform_factory(fig.transFigure, ax.transAxes),
+                fontsize=32, fontweight="bold", color=NAVY, ha="left", va="top")
+        ax.set_xlim(0, 640)
+        ax.spines["bottom"].set_bounds(0, 512)
+        ax.set_ylim(0, yticks[-1] * 1.24)
+        ax.set_xticks([16, 64, 128, 256, 384, 512])
+        ax.set_yticks(yticks, [f"{v:,}" for v in yticks])
+        if idx == 1:
+            ax.set_ylabel("Output tokens/s", fontsize=28, labelpad=14)
+        if idx == len(panels) - 1:
+            ax.set_xlabel("Concurrent users", fontsize=28, labelpad=12)
+            ax.xaxis.label.set_x(256 / 640)
+        else:
+            ax.tick_params(axis="x", labelbottom=False)
+    fig.tight_layout(h_pad=0.6)
+    save(fig, "fig_pareto")
 
 
 if __name__ == "__main__":
-    # Slot sizes measured from the laid-out poster by build.py.
-    sizes_file = OUT / "fig_sizes.json"
-    sizes = json.loads(sizes_file.read_text()) if sizes_file.exists() else {}
-    size = lambda name, default: tuple(sizes.get(name, default))  # noqa: E731
-    d = load()
-    throughput(d, size("fig_throughput", (19.0, 16.0)))
-    exchange(d, size("fig_exchange", (12.5, 8.6)))
-    roles(size("fig_roles", (14.0, 7.0)))
-    print("wrote", sorted(p.name for p in OUT.glob("fig_*.svg")))
+    sizes = json.loads((OUT / "fig_sizes.json").read_text())
+    fig_ablation(sizes["fig_ablation"])
+    fig_pareto(sizes["fig_pareto"])
