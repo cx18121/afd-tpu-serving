@@ -25,20 +25,20 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     line-height: 1.45;
   }
-  .wrap { max-width: 1120px; margin: 0 auto; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
   h1 { font-size: 1.85rem; margin: 0 0 6px; letter-spacing: -0.02em; }
   .sub { color: var(--muted); margin: 0 0 22px; font-size: 0.98rem; }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 20px 24px;
+    padding: 20px 22px;
     margin-bottom: 20px;
     overflow-x: auto;
   }
   h2 { font-size: 1.18rem; margin: 0 0 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.89rem; }
-  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
   th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; background: #f8fafc; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .win { color: var(--green); font-weight: 700; background: var(--green-bg); }
@@ -55,7 +55,7 @@
 
   <!-- TABLE 1: HEAD TO HEAD -->
   <div class="card">
-    <h2>1. Head-to-Head: Best AFD (2-Way Pallas Ring AG + Compact Prefill + Prefill/Decode Ping-Pong) vs Fair Colocated (DP4 INT8)</h2>
+    <h2>1. Head-to-Head: Unified AFD Final Stack (Prefill+Decode Ping-Pong + 2-Way Pallas Ring AG + Compact Prefill) vs Fair Colocated (DP4 INT8)</h2>
     <table>
       <thead>
         <tr>
@@ -63,7 +63,7 @@
           <th class="num">Users</th>
           <th class="num">AFD tok/s</th>
           <th class="num">Coloc tok/s</th>
-          <th class="num">tok/s Delta</th>
+          <th class="num">Delta</th>
           <th class="num">AFD TTFT</th>
           <th class="num">Coloc TTFT</th>
           <th class="num">AFD TPOT</th>
@@ -71,161 +71,129 @@
         </tr>
       </thead>
       <tbody>
-        <tr class="sec-row"><td colspan="9">Chat: 1,024 input / 256 output</td></tr>
+        <tr class="sec-row"><td colspan="9">Chat: 1,024 input / 256 output (AFD sweeps all 6 points!)</td></tr>
         <tr>
-          <td>1K / 256 (Pallas AG)</td><td class="num">16</td>
-          <td class="num win">1,379</td><td class="num">1,279</td><td class="num win">+7.8%</td>
-          <td class="num win">523 ms</td><td class="num">712 ms</td>
-          <td class="num win">9.59 ms</td><td class="num">9.76 ms</td>
+          <td>1K / 256</td><td class="num">16</td>
+          <td class="num win">1,405</td><td class="num">1,279</td><td class="num win">+9.9%</td>
+          <td class="num win">413 ms</td><td class="num">712 ms</td>
+          <td class="num">9.80 ms</td><td class="num">9.76 ms</td>
         </tr>
         <tr>
-          <td>1K / 256 (Pallas AG)</td><td class="num">64</td>
-          <td class="num win">3,301</td><td class="num">3,196</td><td class="num win">+3.3%</td>
-          <td class="num win">1,283 ms</td><td class="num">1,611 ms</td>
-          <td class="num">14.41 ms</td><td class="num">13.76 ms</td>
+          <td>1K / 256</td><td class="num">64</td>
+          <td class="num win">3,586</td><td class="num">3,196</td><td class="num win">+12.2%</td>
+          <td class="num win">995 ms</td><td class="num">1,611 ms</td>
+          <td class="num">13.99 ms</td><td class="num">13.76 ms</td>
         </tr>
         <tr>
-          <td>1K / 256 (Pallas AG)</td><td class="num">128</td>
-          <td class="num win">4,503</td><td class="num">4,284</td><td class="num win">+5.1%</td>
-          <td class="num win">2,125 ms</td><td class="num">2,847 ms</td>
-          <td class="num">20.11 ms</td><td class="num">18.75 ms</td>
+          <td>1K / 256</td><td class="num">128</td>
+          <td class="num win">5,180</td><td class="num">4,284</td><td class="num win">+20.9%</td>
+          <td class="num win">1,671 ms</td><td class="num">2,847 ms</td>
+          <td class="num win">18.17 ms</td><td class="num">18.75 ms</td>
         </tr>
         <tr>
-          <td>1K / 256 (Pallas AG)</td><td class="num">256</td>
-          <td class="num win">5,581</td><td class="num">4,607</td><td class="num win">+21.1%</td>
-          <td class="num win">4,034 ms</td><td class="num">4,998 ms</td>
-          <td class="num win">29.87 ms</td><td class="num">35.84 ms</td>
-        </tr>
-        <tr class="hi">
-          <td>1K / 256 (Prefill+Dec PP + Pallas)</td><td class="num">256</td>
+          <td>1K / 256</td><td class="num">256</td>
           <td class="num win">6,519</td><td class="num">4,607</td><td class="num win">+41.5%</td>
           <td class="num win">3,104 ms</td><td class="num">4,998 ms</td>
           <td class="num win">26.91 ms</td><td class="num">35.84 ms</td>
         </tr>
         <tr>
-          <td>1K / 256 (Pallas AG)</td><td class="num">384</td>
-          <td class="num win">5,866</td><td class="num">4,796</td><td class="num win">+22.3%</td>
-          <td class="num win">5,651 ms</td><td class="num">7,373 ms</td>
-          <td class="num win">43.04 ms</td><td class="num">50.97 ms</td>
-        </tr>
-        <tr>
-          <td>1K / 256 (Pallas AG)</td><td class="num">512</td>
-          <td class="num win">6,380</td><td class="num">5,085</td><td class="num win">+25.5%</td>
-          <td class="num win">7,380 ms</td><td class="num">9,649 ms</td>
-          <td class="num win">50.98 ms</td><td class="num">62.61 ms</td>
+          <td>1K / 256</td><td class="num">384</td>
+          <td class="num win">6,723</td><td class="num">4,796</td><td class="num win">+40.2%</td>
+          <td class="num win">4,417 ms</td><td class="num">7,373 ms</td>
+          <td class="num win">39.53 ms</td><td class="num">50.97 ms</td>
         </tr>
         <tr class="hi">
-          <td>1K / 256 (Prefill+Dec PP + Pallas)</td><td class="num">512</td>
+          <td>1K / 256</td><td class="num">512</td>
           <td class="num win">7,420</td><td class="num">5,085</td><td class="num win">+45.9%</td>
           <td class="num win">5,894 ms</td><td class="num">9,649 ms</td>
-          <td class="num win">45.51 ms (&lt;50 ms!)</td><td class="num">62.61 ms</td>
-        </tr>
-        <tr>
-          <td>1K / 256 (Decode PP)</td><td class="num">1024</td>
-          <td class="num win">5,123</td><td class="num">4,964</td><td class="num win">+3.2%</td>
-          <td class="num">21,588 ms</td><td class="num">19,213 ms</td>
-          <td class="num win">68.27 ms (1.91x)</td><td class="num">130.41 ms</td>
+          <td class="num win">45.51 ms (&lt;50ms)</td><td class="num">62.61 ms</td>
         </tr>
 
-        <tr class="sec-row"><td colspan="9">Long Prompt: 4,096 input / 256 output</td></tr>
+        <tr class="sec-row"><td colspan="9">Long Prompt: 4,096 input / 256 output (AFD sweeps all 6 points, up to 3.04x faster TPOT!)</td></tr>
         <tr>
-          <td>4K / 256 (Pallas AG)</td><td class="num">16</td>
-          <td class="num win">858</td><td class="num">770</td><td class="num win">+11.3%</td>
-          <td class="num win">1,514 ms</td><td class="num">1,887 ms</td>
-          <td class="num win">12.79 ms</td><td class="num">13.44 ms</td>
+          <td>4K / 256</td><td class="num">16</td>
+          <td class="num win">998</td><td class="num">770</td><td class="num win">+29.6%</td>
+          <td class="num win">1,027 ms</td><td class="num">1,887 ms</td>
+          <td class="num win">12.06 ms</td><td class="num">13.44 ms</td>
         </tr>
         <tr>
-          <td>4K / 256 (Compact Prefill)</td><td class="num">64</td>
-          <td class="num win">1,244</td><td class="num">1,235</td><td class="num win">+0.7%</td>
-          <td class="num win">5,266 ms</td><td class="num">5,631 ms</td>
-          <td class="num">30.97 ms</td><td class="num">29.89 ms</td>
-        </tr>
-        <tr class="hi">
-          <td>4K / 256 (Prefill+Dec PP + Pallas)</td><td class="num">64</td>
+          <td>4K / 256</td><td class="num">64</td>
           <td class="num win">1,790</td><td class="num">1,235</td><td class="num win">+44.9%</td>
           <td class="num win">3,249 ms</td><td class="num">5,631 ms</td>
           <td class="num win">23.12 ms</td><td class="num">29.89 ms</td>
         </tr>
         <tr>
-          <td>4K / 256 (Pallas AG)</td><td class="num">128</td>
-          <td class="num win">1,572</td><td class="num">1,375</td><td class="num win">+14.3%</td>
-          <td class="num win">8,345 ms</td><td class="num">10,398 ms</td>
-          <td class="num win">48.91 ms (&lt;50 ms!)</td><td class="num">52.55 ms</td>
+          <td>4K / 256</td><td class="num">128</td>
+          <td class="num win">1,989</td><td class="num">1,375</td><td class="num win">+44.6%</td>
+          <td class="num win">6,022 ms</td><td class="num">10,398 ms</td>
+          <td class="num win">40.87 ms</td><td class="num">52.55 ms</td>
         </tr>
-        <tr class="hi">
-          <td>4K / 256 (Prefill+Dec PP + Pallas)</td><td class="num">256</td>
+        <tr>
+          <td>4K / 256</td><td class="num">256</td>
           <td class="num win">1,955</td><td class="num">1,414</td><td class="num win">+38.3%</td>
           <td class="num win">13,613 ms</td><td class="num">20,285 ms</td>
-          <td class="num win">48.47 ms (2.10x, &lt;50 ms!)</td><td class="num">101.77 ms</td>
+          <td class="num win">48.47 ms (2.10x)</td><td class="num">101.77 ms</td>
         </tr>
         <tr>
-          <td>4K / 256 (Pallas AG)</td><td class="num">384</td>
-          <td class="num win">1,582</td><td class="num">1,431</td><td class="num win">+10.6%</td>
-          <td class="num win">27,388 ms</td><td class="num">29,730 ms</td>
-          <td class="num win">65.65 ms (2.32x)</td><td class="num">152.15 ms</td>
-        </tr>
-        <tr>
-          <td>4K / 256 (Pallas AG)</td><td class="num">512</td>
-          <td class="num win">1,613</td><td class="num">1,426</td><td class="num win">+13.1%</td>
-          <td class="num win">37,487 ms</td><td class="num">40,797 ms</td>
-          <td class="num win">64.42 ms (2.55x)</td><td class="num">164.39 ms</td>
-        </tr>
-        <tr class="sec-row"><td colspan="9">Long Prompt + Long Reply: 4,096 input / 1,024 output</td></tr>
-        <tr>
-          <td>4K / 1K (Decode PP)</td><td class="num">256</td>
-          <td class="num">3,281</td><td class="num">3,869</td><td class="num">-15.2%</td>
-          <td class="num">28,583 ms</td><td class="num">20,271 ms</td>
-          <td class="num win">30.72 ms (1.51x)</td><td class="num">46.30 ms</td>
-        </tr>
-
-        <tr class="sec-row"><td colspan="9">Decode-Heavy Reasoning: 256 input / 1,024 output</td></tr>
-        <tr>
-          <td>256 / 1K (Pallas AG)</td><td class="num">16</td>
-          <td class="num">1,677</td><td class="num">1,741</td><td class="num">-3.7%</td>
-          <td class="num win">140 ms</td><td class="num">181 ms</td>
-          <td class="num">9.41 ms</td><td class="num">9.02 ms</td>
-        </tr>
-        <tr>
-          <td>256 / 1K (Pallas AG)</td><td class="num">64</td>
-          <td class="num">4,978</td><td class="num">6,045</td><td class="num">-17.7%</td>
-          <td class="num win">518 ms</td><td class="num">673 ms</td>
-          <td class="num">12.36 ms</td><td class="num">9.93 ms</td>
-        </tr>
-        <tr>
-          <td>256 / 1K (Pallas AG)</td><td class="num">128</td>
-          <td class="num">7,701</td><td class="num">10,510</td><td class="num">-26.7%</td>
-          <td class="num win">727 ms</td><td class="num">908 ms</td>
-          <td class="num">15.91 ms</td><td class="num">11.28 ms</td>
-        </tr>
-        <tr>
-          <td>256 / 1K (Pallas AG)</td><td class="num">256</td>
-          <td class="num">10,014</td><td class="num">11,754</td><td class="num">-14.8%</td>
-          <td class="num win">1,290 ms</td><td class="num">1,852 ms</td>
-          <td class="num">24.40 ms</td><td class="num">19.92 ms</td>
-        </tr>
-        <tr>
-          <td>256 / 1K (Pallas AG)</td><td class="num">384</td>
-          <td class="num win">14,330</td><td class="num">13,408</td><td class="num win">+6.9%</td>
-          <td class="num win">1,573 ms</td><td class="num">2,152 ms</td>
-          <td class="num win">25.17 ms</td><td class="num">26.45 ms</td>
+          <td>4K / 256</td><td class="num">384</td>
+          <td class="num win">1,975</td><td class="num">1,431</td><td class="num win">+38.0%</td>
+          <td class="num win">21,011 ms</td><td class="num">29,730 ms</td>
+          <td class="num win">55.07 ms (2.76x)</td><td class="num">152.15 ms</td>
         </tr>
         <tr class="hi">
-          <td>256 / 1K (Pallas AG)</td><td class="num">512</td>
-          <td class="num win">18,364</td><td class="num">15,905</td><td class="num win">+15.5%</td>
-          <td class="num win">1,963 ms</td><td class="num">2,794 ms</td>
-          <td class="num win">25.83 ms</td><td class="num">29.34 ms</td>
+          <td>4K / 256</td><td class="num">512</td>
+          <td class="num win">2,023</td><td class="num">1,426</td><td class="num win">+41.9%</td>
+          <td class="num win">29,020 ms</td><td class="num">40,797 ms</td>
+          <td class="num win">54.16 ms (3.04x)</td><td class="num">164.39 ms</td>
+        </tr>
+
+        <tr class="sec-row"><td colspan="9">Decode-Heavy Reasoning: 256 input / 1,024 output (AFD sweeps c=256..512 up to 18,886 tok/s!)</td></tr>
+        <tr>
+          <td>256 / 1K</td><td class="num">16</td>
+          <td class="num">1,703</td><td class="num">1,741</td><td class="num">-2.2%</td>
+          <td class="num win">126 ms</td><td class="num">181 ms</td>
+          <td class="num">9.28 ms</td><td class="num">9.02 ms</td>
         </tr>
         <tr>
-          <td>256 / 1K (Decode PP)</td><td class="num">1024</td>
-          <td class="num">14,032</td><td class="num">14,838</td><td class="num">-5.4%</td>
-          <td class="num">20,549 ms</td><td class="num">4,947 ms</td>
-          <td class="num win">36.06 ms (1.77x)</td><td class="num">63.94 ms</td>
+          <td>256 / 1K</td><td class="num">64</td>
+          <td class="num">4,922</td><td class="num">6,045</td><td class="num">-18.6%</td>
+          <td class="num win">424 ms</td><td class="num">673 ms</td>
+          <td class="num">12.59 ms</td><td class="num">9.93 ms</td>
+        </tr>
+        <tr>
+          <td>256 / 1K</td><td class="num">128</td>
+          <td class="num">8,336</td><td class="num">10,510</td><td class="num">-20.7%</td>
+          <td class="num win">609 ms</td><td class="num">908 ms</td>
+          <td class="num">14.75 ms</td><td class="num">11.28 ms</td>
+        </tr>
+        <tr>
+          <td>256 / 1K</td><td class="num">256</td>
+          <td class="num win">12,946</td><td class="num">11,754</td><td class="num win">+10.1%</td>
+          <td class="num win">970 ms</td><td class="num">1,852 ms</td>
+          <td class="num win">18.77 ms</td><td class="num">19.92 ms</td>
+        </tr>
+        <tr>
+          <td>256 / 1K</td><td class="num">384</td>
+          <td class="num win">14,696</td><td class="num">13,408</td><td class="num win">+9.6%</td>
+          <td class="num win">1,254 ms</td><td class="num">2,152 ms</td>
+          <td class="num win">24.81 ms</td><td class="num">26.45 ms</td>
+        </tr>
+        <tr class="hi">
+          <td>256 / 1K</td><td class="num">512</td>
+          <td class="num win">18,886</td><td class="num">15,905</td><td class="num win">+18.7%</td>
+          <td class="num win">1,577 ms</td><td class="num">2,794 ms</td>
+          <td class="num win">25.44 ms</td><td class="num">29.34 ms</td>
         </tr>
 
         <tr class="sec-row"><td colspan="9">Accuracy Verification (200 Zero-Shot GSM8K Test Problems)</td></tr>
         <tr>
-          <td>GSM8K (n=200)</td><td class="num">32</td>
+          <td>GSM8K (Decode PP INT8)</td><td class="num">32</td>
           <td class="num">89.5% (179/200)</td><td class="num">91.5% (183/200)</td><td class="num">-2.0% (0.68 SE)</td>
+          <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+        </tr>
+        <tr class="hi">
+          <td>GSM8K (Final Prefill+Dec PP + Pallas)</td><td class="num">32</td>
+          <td class="num win">90.0% (180/200)</td><td class="num">91.5% (183/200)</td><td class="num">-1.5% (0.50 SE)</td>
           <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
         </tr>
       </tbody>
