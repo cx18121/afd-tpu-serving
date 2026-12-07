@@ -330,9 +330,8 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
             seq1 = jnp.where(idx_bs < n1, jnp.roll(seq1_raw, -s_first), 0)
             cu_q1 = jnp.concatenate([jnp.zeros((1,), jnp.int32), jnp.cumsum(q1_rolled, dtype=jnp.int32)])
             kv_off = cu_kv_loc[s_first]
-            cu_kv1_raw = jnp.roll(cu_kv_loc[:-1], -s_first) - kv_off
-            cu_kv1_body = jnp.where(idx_bs < n1, jnp.maximum(cu_kv1_raw, 0), 0)
-            cu_kv1 = jnp.concatenate([cu_kv1_body, jnp.array([jnp.maximum(cu_kv_loc[-1] - kv_off, 0)], dtype=jnp.int32)])
+            aligned_seq1 = ((seq1 + page_size - 1) // page_size) * page_size
+            cu_kv1 = jnp.concatenate([jnp.zeros((1,), jnp.int32), jnp.cumsum(aligned_seq1, dtype=jnp.int32)])
             pages1 = jnp.roll(pages_loc, -(kv_off // page_size), axis=0)
             dist1 = jnp.array([0, n1, n1], dtype=jnp.int32)
             return h0, h1, pos0, pos1, seq0, seq1, pages0, pages1, cu_q0, cu_q1, cu_kv0, cu_kv1, dist0, dist1
