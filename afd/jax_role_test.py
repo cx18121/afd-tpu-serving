@@ -1,28 +1,4 @@
 #!/usr/bin/env python3
-"""AFD with per-role branches in JAX: one program over all chips, where each
-chip executes only its own role's compute (lax.cond on the device index
-inside shard_map) and the two all-to-all exchanges sit outside the branches.
-
-This is the shape of an AFD layer that vllm-torchtpu could call as a JAX
-custom op (it already runs shard_map ops this way, e.g. pcp_streaming_rpa).
-
-Per layer, A attention chips and F = N - A expert chips:
-  attention: dispatch its B token rows to every expert chip; combine: sum
-             the expert chips' results.
-  expert:    multiply received rows by its own weight (a stand-in for its
-             share of the experts) and send them back.
-
-Checks:
-  correct   one layer vs a float32 numpy reference (error < 3%).
-  skip      each role also has K matmuls of side work. "both" runs both
-            roles' work on every chip (jnp.where); "branch" runs only the
-            chip's own work (lax.cond). If the branch really skips the other
-            role, "branch" is about K matmuls faster per layer.
-
-  python3 afd/jax_role_test.py --out DIR                 # TPU: all local chips
-  XLA_FLAGS=--xla_force_host_platform_device_count=8 \\
-    python3 afd/jax_role_test.py --out DIR --cpu        # logic check
-"""
 import argparse
 import json
 import statistics
@@ -53,7 +29,7 @@ def main():
 
     try:
         from jax import shard_map
-    except ImportError:  # older JAX
+    except ImportError:
         from jax.experimental.shard_map import shard_map
 
     devices = jax.devices("cpu" if args.cpu else None)
@@ -69,8 +45,6 @@ def main():
     results = []
 
     def vary(x):
-        # Mark a per-chip value as varying over the mesh axis, so both cond
-        # branches have the same type inside shard_map.
         return lax.pcast(x, ("x",), to="varying")
 
     def a2a(x):
@@ -79,7 +53,7 @@ def main():
     for n_attn in [int(s) for s in args.splits.split(",")]:
         n_ffn = n - n_attn
         w_np = w_all.copy()
-        w_np[:n_attn] = 0  # attention chips hold no expert weights
+        w_np[:n_attn] = 0
         for b in [int(t) for t in args.tokens.split(",")]:
             h_np = rng.standard_normal((n, b, H), dtype=np.float32)
             h_np[n_attn:] = 0
@@ -88,7 +62,6 @@ def main():
                 for a in range(n_attn)])
 
             def one_layer(h, w, z, mode):
-                """h: (b,H) this chip's tokens; w: (H,H); z: (b,H) side work."""
                 i = lax.axis_index("x")
                 is_attn = i < n_attn
                 dst_ffn = (jnp.arange(n) >= n_attn).astype(h.dtype)
@@ -151,14 +124,13 @@ def main():
                             samples.append(time.perf_counter() - t0)
                         times[k] = statistics.median(samples)
                     row[f"{mode}_per_layer_us"] = (times[1 + REPS] - times[1]) / REPS * 1e6
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     row[f"{mode}_error"] = repr(exc)[:600]
             results.append(row)
             print("ROW", json.dumps({k: (round(v, 3) if isinstance(v, float) else v)
                                      for k, v in row.items()}), flush=True)
             (out_dir / "jax_role_summary.json").write_text(json.dumps(results, indent=1))
 
-    # Exchange-only cost: the same layer with no side work.
     print("DONE", flush=True)
 
 

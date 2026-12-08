@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Prepare a running TPU VM: install Docker if missing, pull the pinned image,
-# restore the compile cache from the bucket, and copy the on-VM scripts over.
-#
-#   scripts/setup_vm.sh NAME ZONE
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 

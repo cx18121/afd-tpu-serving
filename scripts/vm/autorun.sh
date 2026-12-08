@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Hands-off run on the TPU VM (started by startup.sh on --auto VMs):
-# setup, each benchmark step, cache upload, then afd-cleanup (upload results,
-# profile, logs; delete this VM).
-#
-# Progress: gs://<bucket>/<prefix>/runs/<run id>/status.txt
-# startup.sh already armed a deadline timer that runs afd-cleanup --force, so a
-# hang here still ends before --max-run-duration.
 set -uo pipefail
 cd "$(dirname "$0")"
 source ./config.sh
@@ -44,8 +37,6 @@ fi
 
 for step in $STEPS; do
   status "running $step"
-  # Cold start (download + compile) is bounded inside vm_baseline.sh; this is
-  # a backstop for anything else hanging.
   case "$step" in
     afd_xfer|afd_jax) script=./vm_afd.sh ;;
     sglang_*) script=./vm_sglang.sh ;;
@@ -55,7 +46,6 @@ for step in $STEPS; do
     status "DONE $step"
   else
     status "FAILED $step (see logs/$step.out and logs/server_$step.log)"
-    # A failed smoke test means the setup is broken; skip the long runs.
     [ "$step" = smoke ] && exit 1
   fi
 done

@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Runs on the TPU VM as root (called by autorun.sh for steps named afd_*).
-#
-#   vm_afd.sh afd_xfer    AFD transfer feasibility test (afd/transfer_test.py)
-#   vm_afd.sh afd_jax     per-role branches in one JAX program (afd/jax_role_test.py)
-#
-# Writes $VM_WORKDIR/results/<step>/ and uploads it to the run folder.
 set -Eeuo pipefail
 source "$(dirname "$0")/config.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -20,8 +14,6 @@ DEST=$RUNS_URI/$(vm_run_id)
 case "$STEP" in
   afd_xfer)
     docker rm -f afd-test >/dev/null 2>&1 || true
-    # One process per chip, as in serving. Each design runs in its own
-    # torchrun with a timeout, so a hang shows up as TIMEOUT, not a stuck VM.
     timeout 5400 docker run --rm --name afd-test \
       --privileged --net=host -v /dev/shm:/dev/shm --shm-size 150gb \
       -v "$HERE/transfer_test.py:/afd/transfer_test.py:ro" \
@@ -34,9 +26,6 @@ case "$STEP" in
       2>&1 | tee "$W/logs/$STEP.log"
     ;;
   afd_jax)
-    # Single process driving all 8 chips through JAX (afd/jax_role_test.py).
-    # It needs far more open files than Docker's default limit allows
-    # (the TPU runtime crashed with "Too many open files" without this).
     timeout 2700 docker run --rm --name afd-test \
       --privileged --net=host -v /dev/shm:/dev/shm --shm-size 150gb \
       --ulimit nofile=1048576:1048576 \

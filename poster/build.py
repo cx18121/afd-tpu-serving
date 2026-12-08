@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Build poster/poster.pdf (42 x 40 in).
-
-usage: python3 poster/build.py
-Writes poster.html (gen_poster.py), measures each figure slot (<img data-fig=...>)
-in the laid-out page, redraws the charts at exactly those sizes (make_figures.py),
-then prints the PDF. Fails if any column's content overflows the page.
-"""
 import json
 import subprocess
 import sys

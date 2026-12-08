@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Stand-in for `vllm serve` that needs no TPU, for testing the scripts.
-
-Speaks just enough of the OpenAI API for vm_baseline.sh: /health,
-/v1/chat/completions (the sanity check), streaming /v1/completions
-(`vllm bench serve --backend vllm`), and /start_profile, /stop_profile.
-
-MOCK_GARBAGE=1 makes chat replies wrong, to test that the sanity check fails.
-"""
 import json
 import os
 import sys
@@ -61,7 +53,6 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": reply}}]})
         elif self.path == "/v1/completions":
             req = self._body()
-            # Record headers so tests can check request pinning.
             sys.stderr.write(f"mock: headers {dict(self.headers)}\n")
             if req.get("stream"):
                 self._stream(req)

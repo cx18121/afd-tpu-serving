@@ -1,19 +1,13 @@
 #!/usr/bin/env python3
-"""Write a CCL-Bench workload card for one colocated layout's profiled run.
-
-usage: scripts/workload_card.py results/colocated/tp8_ep RUN_ID
-Reads versions.txt from that directory and writes workload_card.yaml next to
-it. Field layout follows CCL-Bench's workload_card_template.yaml.
-"""
 import re
 import sys
 from pathlib import Path
 
-LAYOUTS = {  # layout: (tp, dp_replicate, ep, chips)
+LAYOUTS = {
     "tp8_ep": (8, 1, 8, 8),
     "dp2_tp4_ep": (4, 2, 8, 8),
     "tp4_ep": (4, 1, 4, 4),
-    "afd_dp2": (4, 2, 4, 8),  # attention TP=4 on one replica, experts on the other
+    "afd_dp2": (4, 2, 4, 8),
 }
 PROFILE_CONCURRENCY = 16
 
@@ -107,8 +101,6 @@ def main() -> None:
         layout=layout, run_id=run_id, tp=tp, dp=dp, ep=ep, chips=chips,
         concurrency=PROFILE_CONCURRENCY, num_prompts=2 * PROFILE_CONCURRENCY,
         vllm=version(versions, "vllm"),
-        # The image installs the plugin as vllm-torchtpu-core 0.0.0, so take
-        # the release from the image tag instead.
         plugin=(re.search(r"vllm-torchtpu:(v[\w.]+)", versions) or [None, "unknown"])[1],
         libtpu=version(versions, "libtpu"),
     )

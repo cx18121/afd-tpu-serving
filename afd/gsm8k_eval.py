@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""GSM8K accuracy against a running vLLM server, with lm-evaluation-harness.
-
-The standard vLLM accuracy check: the OpenAI completions endpoint, GSM8K
-test split (1,319 problems), 5-shot, greedy. Two scores come out:
-strict-match (answer in the "#### N" format) and flexible-extract (last
-number in the reply). A serving change that computes the model wrongly drops
-these sharply; a correct one matches the reference layout within noise.
-
-  pip install "lm-eval[api]==0.4.13"
-  python3 gsm8k_eval.py --port 8000 --model Qwen/Qwen3-30B-A3B --out gsm8k.json \
-      [--header X-data-parallel-rank=0] [--limit 100]
-"""
 import argparse
 import json
 

@@ -54,11 +54,8 @@ def run_collective_bench(devs, t_local: int, d: int = 2048, n_layers: int = 48):
     def step_2d(h_loc):
         def body(i, h):
             role = lax.axis_index("role")
-            # Vertical 1-hop shift: role 0 (Attn) -> role 1 (Exp)
             h_down = lax.ppermute(h, "role", [(0, 1), (1, 0)])
-            # 4-chip horizontal All-Gather on col axis (zero padding eliminated!)
             h_4 = lax.all_gather(h_down, "col", tiled=True)
-            # 4-chip horizontal Reduce-Scatter on col axis (zero padding eliminated!)
             partial_4 = lax.cond(
                 role == 1,
                 lambda _: h_4 * jnp.bfloat16(0.25),
@@ -66,7 +63,6 @@ def run_collective_bench(devs, t_local: int, d: int = 2048, n_layers: int = 48):
                 operand=None,
             )
             h_rs = lax.psum_scatter(partial_4, "col", scatter_dimension=0, tiled=True)
-            # Vertical 1-hop shift back: role 1 (Exp) -> role 0 (Attn)
             return lax.ppermute(h_rs, "role", [(1, 0), (0, 1)])
 
         return lax.fori_loop(0, n_layers, body, h_loc)

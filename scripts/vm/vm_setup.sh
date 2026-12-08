@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs on the TPU VM as root (called by scripts/setup_vm.sh).
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
@@ -16,12 +15,9 @@ timeout 1800 docker pull "$IMAGE"
 
 mkdir -p "$VM_WORKDIR"/{cache,hf,results,profile,logs}
 
-# Run id: names this run's folder in the bucket (runs/<run id>/). Auto mode
-# writes it before setup; otherwise make one from the date and host name.
 [ -s "$VM_WORKDIR/run_id" ] || echo "$(date +%Y%m%d-%H%M%S)-$(hostname)" > "$VM_WORKDIR/run_id"
 echo "Run id: $(cat "$VM_WORKDIR/run_id")"
 
-# Restore the compile cache from earlier runs, if any.
 if [ "$KEEP_CACHE" != true ]; then
   echo "KEEP_CACHE=false: compiling from scratch (about 13-16 minutes per layout)."
 elif gcloud storage ls "$CACHE_URI/" >/dev/null 2>&1; then

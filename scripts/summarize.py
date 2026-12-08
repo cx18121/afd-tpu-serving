@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""Collect vllm bench serve results into CSV tables.
-
-usage: scripts/summarize.py results
-
-Reads results/<family>/<layout>/<name>.json, where family is "colocated" or
-"afd" and name is one of
-  w<ISL>x<OSL>[e]_c<N>_r<K>.json  random tokens; "e" = exact lengths,
-                                  otherwise uniform in [0.8*L, L]
-  sharegpt_c<N>_r<K>.json       ShareGPT conversations
-  colocated_c<N>[_r<K>].json    first protocol (exact 1024/256, 200 prompts)
-and writes
-  results/summary.csv   one row per family, layout, workload, concurrency
-                        (mean over repeats, with output throughput min/max)
-  results/slo.csv       best output throughput per chip whose mean time per
-                        output token stays within each latency target
-"""
 import csv
 import json
 import re
@@ -23,9 +7,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-METRICS = [  # (csv column, key in the vllm bench serve JSON)
+METRICS = [
     ("completed", "completed"),
-    ("failed", "failed"),  # nonzero means errors; check the server log
+    ("failed", "failed"),
     ("duration_s", "duration"),
     ("request_throughput_req_s", "request_throughput"),
     ("output_throughput_tok_s", "output_throughput"),
@@ -40,7 +24,6 @@ METRICS = [  # (csv column, key in the vllm bench serve JSON)
     ("p99_itl_ms", "p99_itl_ms"),
     ("mean_e2el_ms", "mean_e2el_ms"),
 ]
-# per_user_tok_s = 1000 / mean TPOT: the decode speed one user sees.
 COLUMNS = (["family", "layout", "workload", "chips", "concurrency", "repeats",
             "per_user_tok_s", "output_tok_s_per_chip"]
            + [c for c, _ in METRICS] + ["output_tok_s_min", "output_tok_s_max"])
@@ -102,8 +85,6 @@ def main() -> None:
 
     write(root / "summary.csv", COLUMNS, rows)
 
-    # Latency-target readout: for each layout and workload, the best output
-    # throughput per chip among points whose mean TPOT meets the target.
     slo = []
     groups = defaultdict(list)
     for row in rows:

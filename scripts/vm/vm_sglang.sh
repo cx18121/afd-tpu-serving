@@ -306,7 +306,6 @@ fi
 
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 
-# Record exact TPU physical 2x4 mesh coordinates and package versions before serving.
 docker run --rm --privileged --net=host \
   --ulimit nofile=1048576:1048576 \
   "$SGLANG_IMAGE" python3 -c "
@@ -501,7 +500,6 @@ json.dump(summary, open(out_file, "w"), indent=2)
 PY
 }
 
-# Warmup small + large batch.
 run_bench 4 8 "$RESULTS/warmup_c4.json" >/dev/null 2>&1 || true
 rm -f "$RESULTS/warmup_c4.json"
 
@@ -568,7 +566,6 @@ def summarize_trace(gz_path):
     target_pids = sorted(tpu_pids.keys())
     if not target_pids:
         return {"trace_file": str(gz_path), "note": "no TPU pid metadata found", "num_events": len(events)}
-    # Summarize first chip (attn rank 0) and last chip (expert rank 7) if multiple TPU pids exist
     sample_pids = [target_pids[0]] if len(target_pids) == 1 else [target_pids[0], target_pids[-1]]
     out = {"trace_file": str(gz_path), "chips": {}}
     for pid in sample_pids:

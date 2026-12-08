@@ -1,28 +1,4 @@
 #!/usr/bin/env bash
-# Request a flex-start TPU VM (v6e or v5p) and wait until it is RUNNING.
-#
-#   scripts/create_vm.sh NAME ZONE CHIPS HOURS [--auto] [--spot]
-#   scripts/create_vm.sh charlie-v6e us-east5-a 8 4
-#   scripts/create_vm.sh charlie-v6e us-east5-a 8 4 --auto
-#
-# Without --auto, it waits until the VM is RUNNING; then run setup_vm.sh,
-# run_baseline.sh, and teardown.sh yourself.
-# With --auto, the VM runs everything itself once it starts (setup, smoke test,
-# every layout for its chip count, uploads) and then deletes itself. The script
-# returns right after the request is queued; you can close your laptop.
-# Progress: gcloud storage cat gs://<bucket>/colocated/runs/<run id>/status.txt
-# Override the steps with AFD_STEPS="smoke tp8_ep"; keep the VM after the run
-# with AFD_SELF_DELETE=false (then delete it yourself).
-#
-# --spot requests a Spot VM instead of flex-start. Spot does not queue: it
-# starts at once or fails at once (exit 3 on a stockout), so retry it. Google
-# can reclaim a Spot VM at any time; finished results are already uploaded.
-#
-# CHIPS is 1, 4, or 8 for TPU v6e (ct6e-standard-{1,4,8}t), or v5p-4 for one
-# TPU v5p host (ct5p-hightpu-4t, 4 chips, 95 GB HBM each). HOURS sets --max-run-duration;
-# the VM deletes itself (and its disk) when that runs out, so upload results
-# with teardown.sh before then. If a zone has no capacity, try us-east5-b,
-# then us-central1-a.
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
@@ -49,10 +25,6 @@ if ! [[ "$HOURS" =~ ^[0-9]+$ ]] || [ "$HOURS" -lt 1 ] || [ "$HOURS" -gt 8 ]; the
   exit 2
 fi
 
-# Project-wide limits: count chips of this TPU family in every non-terminated
-# instance, including PENDING requests. Refuse if the listing itself fails.
-# This does not stop two people who submit at the same moment; coordinate in
-# the team chat.
 if ! listing=$(gcloud compute instances list --project="$PROJECT" \
     --filter='status!=TERMINATED' --format='value(machineType.basename())'); then
   echo "Refusing: could not list instances to check the chip limits." >&2
@@ -82,10 +54,7 @@ if [ "$AUTO" = --auto ]; then
   STEPS=${AFD_STEPS:-$default_steps}
   RUN_ID="$(date +%Y%m%d-%H%M%S)-$NAME"
   RUN_URI="$RUNS_URI/$RUN_ID"
-  # The VM runs afd-cleanup --force at this point, before the hard cap, so
-  # results are uploaded and the VM deleted even if a step hangs.
   DEADLINE_MIN=$((HOURS * 60 - 25))
-  # Snapshot the scripts and effective settings for the VM to fetch.
   HERE=$(dirname "$0")
   snap=$(mktemp -d)
   write_config_snapshot "$snap/config.sh"
@@ -99,7 +68,7 @@ fi
 
 if [ "$SPOT" = --spot ]; then
   MODEL_ARGS=(--provisioning-model=SPOT)
-  ASYNC=()  # Spot answers within seconds; wait so a stockout shows up here.
+  ASYNC=()
   MODEL_NAME=SPOT
 else
   MODEL_ARGS=(--provisioning-model=FLEX_START --request-valid-for-duration=2h)
@@ -137,10 +106,7 @@ if [ "$AUTO" = --auto ]; then
   exit 0
 fi
 
-# Flex-start VMs stay PENDING until chips free up (up to the 2h request window).
 while true; do
-  # Only "not found" means the request is gone; other errors (network, expired
-  # login) are transient, so keep waiting.
   if ! status=$(gcloud compute instances describe "$NAME" --project="$PROJECT" --zone="$ZONE" \
       --format='value(status)' 2>&1); then
     case "$status" in *"was not found"*) status=GONE ;; *) status=UNKNOWN ;; esac
@@ -153,7 +119,6 @@ while true; do
   esac
 done
 
-# SSH is usually ready a minute or so after RUNNING.
 for _ in $(seq 1 20); do
   if gcloud compute ssh "$NAME" --project="$PROJECT" --zone="$ZONE" --command=true -- -o ConnectTimeout=10 >/dev/null 2>&1; then
     echo "$NAME is RUNNING and reachable over SSH."

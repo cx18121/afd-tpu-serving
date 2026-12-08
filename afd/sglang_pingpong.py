@@ -303,8 +303,6 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                 dist1 = jnp.maximum(dist_loc - half, 0)
                 return h0, h1, pos0, pos1, seq0, seq1, pages0, pages1, cu_q0, cu_q1, cu_kv0, cu_kv1, dist0, dist1
 
-            # EXTEND (prefill): split global token range [0, 2*half) into M0=[0, half) and M1=[half, 2*half)
-            # Preserves exact causal KV order because M0 finishes writing kv_mid before M1 reads kv_mid.
             bs_dp = seq_loc.shape[0]
             q_start = cu_q_loc[:-1]
             q_end = cu_q_loc[1:]
@@ -405,7 +403,6 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                 P("data", None, None, None) if so is not None else p_none,
             )
 
-        # Prologue: Attention M0 on layer 0 (per-layer shard_map preserves KV buffer donation)
         layer0 = self.layers[0]
         kv0 = token_to_kv_pool.get_fused_kv_buffer(0)
 
@@ -440,7 +437,6 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
             w0, w1, wo, s0, s1, so = layer_moe_weights(layer)
             mw_specs = moe_w_specs(s0, s1, so)
 
-            # Half-step A: Attn(li, M1) || MoE(li, M0) -> finishes kv_buf[li] in-place
             def half_a_fn(h1_in, res0_in, ag_in, pos_in, kv_in, seq_in, pg_in, cq_in, ckv_in, ds_in, *weights):
                 aw_loc = weights[:9]
                 mw_loc = weights[9:]
@@ -496,7 +492,6 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                 next_aw = layer_attn_weights(next_layer)
                 next_kv = token_to_kv_pool.get_fused_kv_buffer(li + 1)
 
-                # Half-step B: Attn(li+1, M0) || MoE(li, M1)
                 def half_b_fn(h0_in, res1_in, ag_in, pos_in, kv_in, seq_in, pg_in, cq_in, ckv_in, ds_in, *weights):
                     aw_loc = weights[:9]
                     mw_loc = weights[9:]
@@ -546,7 +541,6 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                     check_vma=False,
                 )(h0_next, res1, cur_ag, pos0, next_kv, seq0, pages0, cu_q0, cu_kv0, dist0, *next_aw, w0, w1, wo, s0, s1, so)
             else:
-                # Epilogue: MoE(last, M1)
                 def epilogue_fn(h0_in, res1_in, ag_in, *mw_loc):
                     rank = lax.axis_index("data")
                     is_attn = rank < n_attn

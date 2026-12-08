@@ -1,26 +1,27 @@
-# AFD for MoE serving on Cloud TPU v6e
+# Improving the LLM Serving Pareto Frontier with AFD on TPUs
 
-CS 5470 Team 27 (Charlie Xue, Akhil Chilaka, Rohan Anne, Jerry Ji). We compare
-colocated serving of Qwen3-30B-A3B with attention-FFN disaggregation (AFD), where
-attention and experts run on separate TPU chips, using vLLM with the
-vllm-torchtpu backend on 8 TPU v6e chips.
+CS 5470 Team 27 (Charlie Xue, Rohan Anne, Akhil Chilaka, Jerry Ji).
 
-| Document | Contents |
-|---|---|
-| [BASELINE.md](BASELINE.md) | Colocated baseline: how to run it, settings, results, problems hit, VM time |
-| [AFD.md](AFD.md) | AFD design, how to run it, what works on TPU and what does not, first results |
-| [results/README.md](results/README.md) | Which run each result file came from |
-| `poster/` | Midpoint poster (`poster.pdf`), its figures and the scripts that make them |
+We build and optimize attention-FFN disaggregation (AFD) for Mixture-of-Experts serving on 8 Cloud TPU v6e chips using `Qwen/Qwen3-30B-A3B` (48 layers, 128 experts, top-8 routing). Splitting 4 attention chips from 4 expert chips in pure JAX (`sglang-jax`) beats colocated serving (4 replicas of 2 chips, 8-bit expert weights) by up to **+46% output throughput** and **3.0x lower TPOT** at 512 concurrent users.
 
-Quick start (needs `gcloud` access to project `cs5470-fa26-team27`):
+## Poster
 
-```bash
-scripts/launch_spot.sh 1 1 smoke      # cheap end-to-end check (Qwen3-0.6B, 1 chip)
-scripts/launch_spot.sh 8 4            # colocated baseline: tp8_ep and dp2_tp4_ep
-scripts/launch_spot.sh 8 3 afd_dp2    # AFD
-scripts/fetch_results.sh              # results/ and results/summary.csv
-gcloud compute instances list         # confirm nothing is left running
-```
+[![Improving the LLM serving Pareto frontier with AFD on TPUs](poster/poster.png)](poster/poster.pdf)
 
-Every VM serves, benchmarks, uploads to `gs://cs5470-fa26-team27-data/colocated/runs/<run id>/`
-and deletes itself. The project allows at most 8 v6e and 8 v5p chips at once.
+Click the image above or open [`poster/poster.pdf`](poster/poster.pdf) for the full-resolution vector PDF.
+
+## Key Results
+
+Head-to-head comparison at 512 concurrent users on 8 TPU v6e chips (8-bit expert weights for both AFD and colocated):
+
+| Workload (in / out) | AFD output tok/s | Colocated output tok/s | Throughput delta | AFD TPOT | Colocated TPOT |
+|---|---:|---:|---:|---:|---:|
+| Default chat (1K / 256) | **7,420** | 5,085 | **+45.9%** | **45.5 ms** | 62.6 ms |
+| Long prompt (4K / 256) | **2,023** | 1,426 | **+41.9%** | **54.2 ms** | 164.4 ms |
+| Long output (256 / 1K) | **18,886** | 15,905 | **+18.7%** | **25.4 ms** | 29.3 ms |
+
+Our midpoint prototype on vLLM (`vllm-torchtpu`) trailed colocated serving by 44% at 128 users. Three fixes turned that into a win:
+
+1. **Removing wasted work.** Rebuilding AFD in pure JAX (`sglang-jax`) lets each chip branch on its role with `lax.cond` so expert chips skip attention. In prefill, compact routing gathers only routes to each chip's 32 local experts.
+2. **Overlapping attention and experts.** Splitting every decode and prefill batch into two micro-batches (A and B) keeps attention and expert chips busy at the same time.
+3. **Speeding up the exchange.** Ordering the 2x4 TPU mesh as a snake puts every ring hop on a direct link (-25% exchange time), and a 2-way Pallas ring all-gather overlaps micro-batch B's token exchange with micro-batch A's Q projection.

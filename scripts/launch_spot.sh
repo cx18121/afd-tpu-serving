@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Find TPU v6e Spot capacity and start a hands-off (--auto) run there.
-#
-#   scripts/launch_spot.sh CHIPS HOURS [STEPS]
-#   scripts/launch_spot.sh 8 4                     # smoke tp8_ep dp2_tp4_ep
-#   scripts/launch_spot.sh 1 1 smoke               # cheap end-to-end check
-#
-# Spot requests start at once or fail at once, so this tries one zone after
-# another (first the zones that had capacity before) until a VM starts, then
-# follows it with watch_run.sh until it deletes itself. Each failed try costs
-# nothing. Needs this machine awake and gcloud logged in while it searches;
-# once a VM starts, the VM finishes and deletes itself on its own.
 set -uo pipefail
 source "$(dirname "$0")/config.sh"
 HERE=$(dirname "$0")
@@ -20,8 +9,6 @@ if [ $# -lt 2 ]; then
 fi
 CHIPS=$1 HOURS=$2 STEPS=${3:-}
 
-# v6e zones with Spot quota for this project (us-east4 has 0). The first two
-# had capacity on 2026-11-05 when the program zones were out of stock.
 ZONES=(asia-south1-c asia-south1-b us-east5-a us-east5-b us-east5-c
   us-central1-a us-central1-b us-central1-c us-east1-b us-east1-d us-west1-c
   europe-west4-a europe-west4-b asia-northeast1-b asia-east1-c
@@ -44,7 +31,6 @@ for round in $(seq 1 "$ROUNDS"); do
       3) echo "$(date +%T) round $round $z: stockout" ;;
       *)
         echo "$(date +%T) round $round $z: $(grep -E 'Refusing|ERROR|Quota' "$log" | head -1 | cut -c1-160)"
-        # Refused by our chip limit or an expired login: stop rather than spin.
         grep -qE 'Refusing|eauthentication' "$log" && { rm -f "$log"; exit 1; }
         ;;
     esac

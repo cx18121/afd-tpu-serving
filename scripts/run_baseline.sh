@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# Serve Qwen3-30B-A3B on the VM, run the benchmark sweep and a profiled run for
-# each colocated layout, upload everything to the bucket, then pull results here
-# and write results/colocated/summary.csv.
-#
-#   scripts/run_baseline.sh NAME ZONE              # all steps for the VM's chip count
-#   scripts/run_baseline.sh NAME ZONE tp8_ep       # only the listed steps
-#
-# Default steps: 8 chips -> smoke tp8_ep dp2_tp4_ep; 4 chips -> smoke tp4_ep.
-# smoke is a ~10 minute Qwen3-0.6B check that the container, chips, and
-# benchmark client work before the long runs.
-#
-# Each step runs detached on the VM, so a dropped SSH connection or closed
-# laptop does not stop it. Rerunning this script resumes watching a step that is
-# still running and skips steps already DONE.
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 REPO=$(cd "$(dirname "$0")/.." && pwd)

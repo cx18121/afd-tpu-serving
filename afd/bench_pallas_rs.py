@@ -16,11 +16,6 @@ def make_row_snake_mesh():
 
 
 def pallas_bidir_ring_rs_matmul(x_8chunk, comp_mb0, w, collective_id=12):
-    # 4-step Bidirectional (2-way) 8-chip Ring Reduce-Scatter overlapped with 4 matmul tiles.
-    # x_8chunk: (8, T_local, H) bf16 in HBM
-    # Returns:
-    #   rs_out: (T_local, H) bf16 = sum_{k=0..7} x_8chunk_on_chip_k[rank]
-    #   mm_out: (T_local, N) bf16 = comp_mb0 @ w
     n_dev, t_local, hidden = x_8chunk.shape
     assert n_dev == 8
     n_steps = 4
@@ -45,16 +40,12 @@ def pallas_bidir_ring_rs_matmul(x_8chunk, comp_mb0, w, collective_id=12):
             pl.semaphore_signal(barrier_sem, inc=1, device_id=left)
             pl.semaphore_wait(barrier_sem, 2)
 
-        # Double-buffer slots: write remote incoming into recv_slot = step % 2,
-        # read previous step's incoming from prev_slot = (step - 1) % 2.
         recv_slot = step % 2
         prev_slot = 1 - recv_slot
 
-        # Target chunk indices for CW (4 hops: r+4 -> r+3 -> r+2 -> r+1) and CCW (3 hops: r-3 -> r-2 -> r-1)
         cw_idx = (rank + 4 - step) % n_dev
         ccw_idx = (rank - 3 + step) % n_dev
 
-        # Prepare CW outgoing buffer in VMEM -> write to HBM send_tmp
         @pl.when(step == 0)
         def _prep_cw0():
             cw_send_tmp[...] = x_ref[cw_idx]
@@ -65,7 +56,6 @@ def pallas_bidir_ring_rs_matmul(x_8chunk, comp_mb0, w, collective_id=12):
                 x_ref[cw_idx].astype(jnp.float32) + cw_buf[prev_slot].astype(jnp.float32)
             ).astype(x_8chunk.dtype)
 
-        # Prepare CCW outgoing buffer for steps 0..2
         @pl.when(step == 0)
         def _prep_ccw0():
             ccw_send_tmp[...] = x_ref[ccw_idx]
@@ -91,14 +81,12 @@ def pallas_bidir_ring_rs_matmul(x_8chunk, comp_mb0, w, collective_id=12):
             device_id=left,
         )
 
-        # Fire async ICI DMAs before matmul tile!
         cw_copy.start()
 
         @pl.when(step < n_steps - 1)
         def _start_ccw():
             ccw_copy.start()
 
-        # Overlap MXU matmul tile while both CW and CCW DMAs fly!
         mm_out_ref[...] = jnp.dot(
             comp_ref[...], w_ref[...], preferred_element_type=jnp.float32
         ).astype(comp_mb0.dtype)
@@ -109,10 +97,6 @@ def pallas_bidir_ring_rs_matmul(x_8chunk, comp_mb0, w, collective_id=12):
         def _wait_ccw():
             ccw_copy.wait()
 
-        # On final step (step == 3):
-        #   cw_buf[recv_slot] holds sum of {rank-4, rank-3, rank-2, rank-1}
-        #   ccw_buf[prev_slot] holds sum of {rank+3, rank+2, rank+1} (arrived at step 2)
-        #   x_ref[rank] holds own contribution
         @pl.when(step == n_steps - 1)
         def _finalize():
             rs_out_ref[...] = (
@@ -186,7 +170,6 @@ def main():
     t_local, hidden = 64, 2048
     rng = np.random.default_rng(7)
 
-    # Shape (8_dev, 8_chunks, t_local, hidden) sharded along axis 0 ("dp")
     x_np = rng.standard_normal((8, 8, t_local, hidden)).astype(np.float32) * 0.1
     x = jax.device_put(jnp.asarray(x_np, dtype=jnp.bfloat16), NamedSharding(mesh, P("dp", None, None, None)))
     c = jax.device_put(

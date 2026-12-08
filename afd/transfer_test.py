@@ -1,35 +1,4 @@
 #!/usr/bin/env python3
-"""AFD feasibility test: can attention chips and expert chips run different
-compiled programs and exchange activations every layer, and what does one
-exchange cost?
-
-One "layer" of AFD on N = A + F ranks (A attention ranks, F expert ranks):
-  attention rank: dispatch its B token rows to every expert rank, then
-                  combine: receive each expert rank's partial output, sum.
-  expert rank:    receive B rows from every attention rank, multiply by its
-                  own weight (a stand-in for its share of the experts), send
-                  each result back.
-The expected output on attention rank a is sum over expert ranks e of
-h_a @ W_e, checked against a float32 CPU reference.
-
-Designs (each runs in its own torchrun, so a hang in one cannot stall the
-others):
-  hetero   attention and expert ranks compile DIFFERENT programs that share
-           the two all_to_all_single collectives. The question this test is
-           for: is that allowed inside a compiled step?
-  homo     every rank compiles the SAME program; roles are input masks, and
-           attention ranks also run the (zero) expert matmul. Works like
-           today's TP/EP code; the fallback if hetero is not allowed.
-  uneven   hetero with uneven split sizes, so no zero blocks are sent.
-  p2p      eager isend/irecv per layer, outside any compiled graph (how
-           pipeline-parallel stages hand off today).
-
-Timing: per-layer cost = (time of 1+R chained layers - time of 1) / R, median
-of 5 runs, so launch and host overhead cancel out.
-
-  python3 afd/transfer_test.py --launch --platform tpu --out DIR   # on a TPU VM
-  python3 afd/transfer_test.py --launch --platform cpu --out DIR   # logic check
-"""
 import argparse
 import json
 import os
@@ -41,13 +10,12 @@ import time
 import traceback
 from pathlib import Path
 
-H = 2048  # Qwen3-30B-A3B hidden size
+H = 2048
 SEED = 1234
 REPS = 16
-DESIGNS = ("homo", "cond", "work_both", "work_branch", "p2p", "uneven", "hetero")  # hetero last: it may hang
+DESIGNS = ("homo", "cond", "work_both", "work_branch", "p2p", "uneven", "hetero")
 
 
-# ----------------------------------------------------------------- helpers
 def expert_weight(e, torch):
     g = torch.Generator().manual_seed(SEED + e)
     return torch.randn(H, H, generator=g) / H**0.5
@@ -67,31 +35,20 @@ def a2a(x, group, out_splits=None, in_splits=None):
     return out
 
 
-# ------------------------------------------------------ one layer per design
 def make_layer(design, rank, world, n_attn, b, w, group, torch):
-    """Returns layer(h) -> h_next for this rank's role. Attention ranks carry
-    their tokens through h; expert ranks carry a dummy of the same shape."""
     attn = rank < n_attn
     n_ffn = world - n_attn
 
     if design == "hetero_ordered":
-        # Separate programs per role, with exchange order forced by data
-        # dependencies: each program is scheduled on its own, so two
-        # collectives with no dependency between them can be issued in either
-        # order, and the roles then pair the wrong exchanges. Buffers that are
-        # all zeros are taken from the previous exchange's output, not built
-        # fresh, so every exchange depends on the one before it.
         if attn:
             def layer(h):
                 zero_rows = torch.zeros_like(h)
                 send = torch.cat([zero_rows if r < n_attn else h for r in range(world)])
-                recv = a2a(send, group)                 # zeros from everyone
-                back = a2a(recv, group)                 # combine; send = what we got
+                recv = a2a(send, group)
+                back = a2a(recv, group)
                 return back[n_attn * b:].reshape(n_ffn, b, H).sum(0) / n_ffn
         else:
             def layer(h):
-                # h is what this rank received in the previous combine (zeros),
-                # so this dispatch cannot run before that combine.
                 recv = a2a(h.repeat(world, 1), group)
                 back = a2a(recv @ w, group)
                 return back[:b]
@@ -102,22 +59,18 @@ def make_layer(design, rank, world, n_attn, b, w, group, torch):
             def layer(h):
                 zero = torch.zeros_like(h)
                 send = torch.cat([zero if r < n_attn else h for r in range(world)])
-                recv = a2a(send, group)               # dispatch (we receive zeros)
-                back = a2a(torch.zeros_like(send), group)  # combine
+                recv = a2a(send, group)
+                back = a2a(torch.zeros_like(send), group)
                 out = back[n_attn * b:].reshape(n_ffn, b, H).sum(0) / n_ffn
                 if design == "hetero_unused":
-                    # Original version: the dispatch result is never used, so
-                    # the compiler may drop that collective on this side only.
                     return out
-                # Use the dispatch result so the collective cannot be removed
-                # as dead code (functional collectives count as pure ops).
                 return out + recv[:1].sum() * 0
         else:
             def layer(h):
                 recv = a2a(torch.zeros(world * b, H, dtype=h.dtype, device=h.device), group)
-                y = recv @ w                           # rows from expert ranks are 0
+                y = recv @ w
                 back = a2a(y, group)
-                return h + back[:1].sum() * 0          # keep a data dependency
+                return h + back[:1].sum() * 0
         return layer
 
     if design == "homo":
@@ -135,10 +88,6 @@ def make_layer(design, rank, world, n_attn, b, w, group, torch):
         return layer
 
     if design == "cond":
-        # One program on every rank (like homo), but each rank executes only
-        # its own role's compute through a runtime branch (torch.cond ->
-        # XLA conditional). The two exchanges stay outside the branch, so all
-        # ranks run them identically.
         is_attn = torch.tensor(attn)
         dst_ffn = torch.tensor([0.0 if r < n_attn else 1.0 for r in range(world)])
 
@@ -170,11 +119,6 @@ def make_layer(design, rank, world, n_attn, b, w, group, torch):
         return layer
 
     if design in ("work_both", "work_branch"):
-        # Skip check for torch.cond: each role has K matmuls of side work that
-        # does not feed the exchange. work_both runs both roles' work on every
-        # rank (what a plain shared program does); work_branch runs only the
-        # rank's own role through torch.cond. If the branch really skips the
-        # other role's work, work_branch is ~K matmuls faster per layer.
         k_work = int(os.environ.get("AFD_WORK", "40"))
         base = make_layer("homo", rank, world, n_attn, b, w, group, torch)
         is_attn = torch.tensor(attn)
@@ -220,19 +164,15 @@ def make_layer(design, rank, world, n_attn, b, w, group, torch):
 
 
 def p2p_layer(rank, world, n_attn, b, w, torch):
-    """Eager isend/irecv: attention -> every expert rank -> back."""
     import torch.distributed as dist
 
     attn = rank < n_attn
     n_ffn = world - n_attn
-    # Every transfer gets its own tag, as vllm-torchtpu's pipeline ring does
-    # (pp_ring._tag): reusing one tag for back-to-back transfers hung on TPU.
-    # All ranks call layer() the same number of times, so counters agree.
     count = [0]
 
     def tags():
         count[0] += 1
-        return 2 * count[0], 2 * count[0] + 1  # dispatch tag, combine tag
+        return 2 * count[0], 2 * count[0] + 1
 
     def layer(h):
         t_dispatch, t_combine = tags()
@@ -254,7 +194,6 @@ def p2p_layer(rank, world, n_attn, b, w, torch):
     return layer
 
 
-# ---------------------------------------------------------------- worker
 def run_worker(args):
     import torch
     import torch.distributed as dist
@@ -267,14 +206,13 @@ def run_worker(args):
     out_path = Path(args.out) / f"{args.design}_a{n_attn}_rank{rank}.json"
 
     def mark(stage):
-        # Written after every stage, so a hang still shows how far each rank got.
         res["last_stage"] = stage
         out_path.write_text(json.dumps(res, indent=1))
         print(f"STAGE rank={rank} {args.design} A={n_attn}: {stage}", flush=True)
 
     try:
         if args.platform == "tpu":
-            import torch_tpu  # noqa: F401
+            import torch_tpu
             from torch_tpu._internal import compile as tpu_compile
 
             dist.init_process_group(backend="tpu_dist")
@@ -290,9 +228,7 @@ def run_worker(args):
         torch.empty(1, device=device).cpu()
         mark("initialized")
         if os.environ.get("AFD_TEST_HANG") == args.design and rank == 0:
-            time.sleep(10**6)  # test hook: simulate a hang
-        # AFD_CONTROL=1 gives expert ranks the wrong weights: every point must
-        # then fail the correctness check (proves the check can fail).
+            time.sleep(10**6)
         seed_rank = rank + (100 if os.environ.get("AFD_CONTROL") == "1" else 0)
         w = expert_weight(seed_rank, torch).to(dtype).to(device) if not attn else \
             torch.zeros(H, H, dtype=dtype, device=device)
@@ -310,7 +246,7 @@ def run_worker(args):
 
             if args.design == "p2p":
                 layer = p2p_layer(rank, world, n_attn, b, w, torch)
-                runner = lambda k: chain(k, layer)  # noqa: E731
+                runner = lambda k: chain(k, layer)
                 extra = ()
             else:
                 layer = make_layer(args.design, rank, world, n_attn, b, w, group, torch)
@@ -321,7 +257,6 @@ def run_worker(args):
                     return torch.compile(chain(k, layer), fullgraph=True, dynamic=False,
                                          backend=backend)
 
-            # Correctness: one layer vs float32 reference.
             one = runner(1)
             mark(f"B={b} compiled+running 1 layer")
             out = one(h0, *extra).cpu().float()
@@ -334,7 +269,6 @@ def run_worker(args):
                 point["correct"] = err < 3e-2
             res["points"][str(b)] = dict(point)
 
-            # Timing.
             times = {}
             for k in (1, 1 + REPS):
                 fn = one if k == 1 else runner(k)
@@ -355,20 +289,19 @@ def run_worker(args):
             mark(f"B={b} done")
             if rank == 0:
                 print(f"POINT {args.design} A={n_attn} B={b}: {point}", flush=True)
-    except BaseException as exc:  # noqa: BLE001
+    except BaseException as exc:
         traceback.print_exc()
         res["error"] = repr(exc)[:1500]
     finally:
         out_path.write_text(json.dumps(res, indent=1))
         try:
             dist.destroy_process_group()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
     if "error" in res:
         sys.exit(1)
 
 
-# ---------------------------------------------------------------- launcher
 def launch(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -399,16 +332,11 @@ def launch(args):
                     status = "ok" if rc == 0 else f"exit {rc}"
                 except subprocess.TimeoutExpired:
                     status = "TIMEOUT (likely hang)"
-                # Kill the whole group, workers included, so no process keeps
-                # the TPU devices open for the next design.
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
                 proc.wait()
-                # torchrun puts workers in their own process groups, so also
-                # kill them by command line ("--" so pkill does not read the
-                # pattern as its own options).
                 subprocess.run(["pkill", "-9", "-f", "--", f"{__file__} --worker"], check=False)
                 time.sleep(5)
             log = log_path.read_text(errors="replace")
@@ -422,7 +350,6 @@ def launch(args):
                    "errors": sorted({x["error"][:300] for x in ranks if "error" in x}),
                    "points": {}}
             for b in args.tokens:
-                # Points may be partial (a rank hung before timing them).
                 pts = [x["points"][str(b)] for x in ranks if str(b) in x.get("points", {})]
                 timed = [p for p in pts if "per_layer_us" in p]
                 checked = [p for p in pts if "correct" in p]

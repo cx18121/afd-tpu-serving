@@ -1,11 +1,4 @@
 #!/bin/bash
-# GCE startup script for VMs created with `create_vm.sh ... --auto`.
-# Google runs it as root at every boot.
-#
-# Before anything else it installs /usr/local/bin/afd-cleanup (upload results,
-# profile, and logs, then delete this VM) and a systemd timer that runs it at a
-# deadline before --max-run-duration. So even if a download fails, a step
-# hangs, or the VM reboots, the chips do not sit idle until the hard cap.
 export PATH=/snap/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export HOME=/root
 md() { curl -sf --max-time 10 -H 'Metadata-Flavor: Google' \
@@ -23,8 +16,6 @@ mkdir -p "$WORKDIR/logs"
 
 cat > /usr/local/bin/afd-cleanup <<EOF
 #!/bin/bash
-# Upload results, profile, and logs to $RUN_URI, then delete $NAME.
-# --force: delete even if an upload failed (used by the deadline timer).
 export PATH=$PATH HOME=/root
 force=\${1:-}
 echo "\$(date '+%F %T %Z') cleanup (\${force:-normal})" >> $WORKDIR/logs/status.txt
@@ -44,7 +35,6 @@ if [ "$SELF_DELETE" != true ]; then
   echo "afd-self-delete=false: VM left running" >> $WORKDIR/logs/status.txt
 elif [ "\$ok" = true ] || [ "\$force" = --force ]; then
   timeout 600 gcloud compute instances delete $NAME --zone=$ZONE --quiet && exit 0
-  # Fallback without gcloud: Compute REST API with the VM's own token.
   token=\$(curl -sf --max-time 10 -H 'Metadata-Flavor: Google' \\
     http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token \\
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
@@ -57,7 +47,6 @@ fi
 EOF
 chmod +x /usr/local/bin/afd-cleanup
 
-# Rebooted after a run started: save what exists and delete.
 if [ -e /var/lib/afd-autorun-started ]; then
   echo "$(date '+%F %T %Z') rebooted mid-run" >> "$WORKDIR/logs/status.txt"
   exec /usr/local/bin/afd-cleanup --force

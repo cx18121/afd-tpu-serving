@@ -22,11 +22,7 @@ def make_row_snake_mesh():
 def build_xla_row_snake_48l(mesh_1d, t_local, hidden, n_layers=48):
     def _body(x):
         def _layer(i, h):
-            # Current winning AFD collective pair on 1D 8-chip ring:
-            # 1) all_gather across 8 chips (Attention -> Experts)
-            # 2) psum_scatter across 8 chips (Experts -> Attention)
             g = jax.lax.all_gather(h, "dp", axis=0, tiled=True)
-            # Slice 1/2 (4 active chips) to emulate 4A:4E expert output combine
             return jax.lax.psum_scatter(g, "dp", scatter_dimension=0, tiled=True)
 
         return jax.lax.fori_loop(0, n_layers, _layer, x)
@@ -38,7 +34,6 @@ def build_xla_row_snake_48l(mesh_1d, t_local, hidden, n_layers=48):
 def build_xla_2d_ppermute_48l(mesh_2d, t_local, hidden, n_layers=48):
     def _body(x):
         def _layer(i, h):
-            # XLA baseline for Option A: ppermute vertical + 4-chip col AG + 4-chip col RS + ppermute vertical
             v1 = jax.lax.ppermute(h, "role", [(0, 1), (1, 0)])
             g = jax.lax.all_gather(v1, "col", axis=0, tiled=True)
             rs = jax.lax.psum_scatter(g, "col", scatter_dimension=0, tiled=True)
@@ -101,7 +96,6 @@ def pallas_vertical_swap(x, collective_id=0):
 def build_pallas_option_a_48l(mesh_2d, t_local, hidden, n_layers=48):
     def _body(x):
         def _layer(i, h):
-            # Squeeze leading mesh axes (1, 1, T, H) -> (T, H) for 2D HBM RDMA
             h2 = h[0, 0]
             v1 = pallas_vertical_swap(h2, collective_id=0)
             g = jax.lax.all_gather(v1, "col", axis=0, tiled=True)
@@ -122,9 +116,6 @@ def build_pallas_option_a_48l(mesh_2d, t_local, hidden, n_layers=48):
 
 
 def pallas_fused_rdma_matmul(src_mb1, comp_mb0, w, collective_id=6):
-    # True hardware overlap: fire async 1-hop vertical HBM RDMA at tile 0,
-    # crunch all N_tiles of comp_mb0 @ w on the MXU while ICI DMA is in flight,
-    # and wait for DMA completion at the final tile inside the SAME pallas_call.
     t_local, hidden = comp_mb0.shape
     bn = 256
     n_tiles = hidden // bn
@@ -193,12 +184,9 @@ def pallas_fused_rdma_matmul(src_mb1, comp_mb0, w, collective_id=6):
 
 
 def pallas_fused_ring_ag_matmul(src_mb1, comp_mb0, w, collective_id=7):
-    # Full 8-chip ring All-Gather overlapped with 8 matmul tiles inside ONE pallas_call.
-    # Each step s in 0..6 forwards one ring chunk to right neighbor (rank+1)%8
-    # while the MXU computes matmul tile s on comp_mb0 @ w[:, s*bn:(s+1)*bn].
     t_local, hidden = comp_mb0.shape
     n_dev = 8
-    bn = hidden // n_dev  # 256 for hidden=2048
+    bn = hidden // n_dev
 
     def _kernel(src_ref, comp_ref, w_ref, ag_ref, out_ref, send_sem, recv_sem, local_sem):
         step = pl.program_id(0)
@@ -216,7 +204,6 @@ def pallas_fused_ring_ag_matmul(src_mb1, comp_mb0, w, collective_id=7):
             local_copy.start()
             local_copy.wait()
 
-        # For steps 0..6, send chunk `(rank - step) % 8` to right neighbor while receiving `(rank - step - 1) % 8`
         send_slot = (rank - step) % n_dev
         recv_slot = (rank - step - 1) % n_dev
 
@@ -291,15 +278,10 @@ def pallas_fused_ring_ag_matmul(src_mb1, comp_mb0, w, collective_id=7):
 
 
 def pallas_fused_bidir_ring_ag_matmul(src_mb1, comp_mb0, w, collective_id=10):
-    # Bidirectional (2-way) 8-chip Ring All-Gather overlapped with 4 matmul tiles inside ONE pallas_call.
-    # Uses BOTH clockwise (right) and counter-clockwise (left) ICI links simultaneously:
-    #   Steps 0..2: CW sends (rank-s)%8 -> right AND CCW sends (rank+s)%8 -> left (6 chunks in 3 hops)
-    #   Step 3:     CW sends (rank-3)%8 -> right (delivers the 7th opposite chunk (rank-4)%8)
-    # Every hop overlaps with one [t_local, 512] matmul tile on the MXU!
     t_local, hidden = comp_mb0.shape
     n_dev = 8
     n_steps = 4
-    bn = hidden // n_steps  # 512 for hidden=2048
+    bn = hidden // n_steps
 
     def _kernel(
         src_ref, comp_ref, w_ref, ag_ref, out_ref,
@@ -436,7 +418,6 @@ def main():
     mesh_1d = make_row_snake_mesh()
     mesh_2d = Mesh(make_2x4_grid(), ("role", "col"))
 
-    # Verify numerical exactness of Pallas vertical swap first
     x_check = jnp.arange(2 * 4 * 16 * 128, dtype=jnp.bfloat16).reshape(2, 4, 16, 128)
     x_check = jax.device_put(x_check, NamedSharding(mesh_2d, P("role", "col", None, None)))
 
@@ -481,7 +462,6 @@ def main():
         m_pl, _ = bench("Pallas Option A (1-hop RDMA + 4-chip col)", build_pallas_option_a_48l(mesh_2d, t_local, hidden), (x2d,))
         print(f"  -> Pallas Option A vs XLA row_snake: {(m_rs - m_pl) / m_rs * 100.0:+.1f}%  |  vs XLA 2D: {(m_2d - m_pl) / m_2d * 100.0:+.1f}%")
 
-    # Stage B: Overlap check (compute + vertical RDMA in parallel vs serialized)
     print("\n=== Stage B: Overlap test (T_local=64, H=2048, synthetic 2048x2048 matmul) ===")
     t_local = 64
     x2d = jax.device_put(
@@ -534,7 +514,6 @@ def main():
     t_b, _ = bench("Pallas FUSED RDMA + matmul (48L)", fused_rdma_matmul, (x2d, w))
     print(f"  -> Sum={t_r + t_m:.3f} ms vs Fused={t_b:.3f} ms (overlap hid {(t_r + t_m - t_b) / min(t_r, t_m) * 100.0:.1f}% of RDMA!)")
 
-    # Stage C: Full 8-chip Ring All-Gather fused with matmul on row_snake
     print("\n=== Stage C: Full 8-chip Pallas Fused Ring AG + matmul (row_snake, T_local=64, H=2048) ===")
     x1d = jax.device_put(
         jnp.arange(8 * t_local * hidden, dtype=jnp.bfloat16).reshape(8 * t_local, hidden) * jnp.bfloat16(1e-4),

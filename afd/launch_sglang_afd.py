@@ -376,7 +376,6 @@ def install_afd_patches(
             t_local, d = h_local.shape
             k = ids_local.shape[-1]
 
-            # Pack h+w+ids on decode (t_local<=128, -61% AG); on prefill keep h 128-aligned (2048) and pack w+ids
             if t_local <= 128:
                 packed = jnp.concatenate(
                     [h_local, w_local.astype(h_local.dtype), ids_local.astype(h_local.dtype)], axis=-1

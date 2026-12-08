@@ -29,7 +29,6 @@ def unpermute_unrolled(intermediate, sorted_idx, topk_weights):
 
 
 def unpermute_local_compact_gather(inputs, topk_ids, topk_weights, expert_offset, n_local_experts, cap):
-    # Simulates full local-only permute + dummy local expert scale + compact unpermute
     t, top_k = topk_ids.shape
     h = inputs.shape[-1]
     flat_ids = topk_ids.reshape(-1)
@@ -40,10 +39,8 @@ def unpermute_local_compact_gather(inputs, topk_ids, topk_weights, expert_offset
     compact_idx = order[:cap]
     compact_tok = compact_idx // top_k
     compact_in = inputs[compact_tok]
-    # Simulate local expert compute output (elementwise scale so exact match is verifiable)
     compact_out = compact_in * jnp.bfloat16(1.5)
 
-    # Zero pad sentinel row at index cap so remote entries read zero cleanly
     padded_out = jnp.concatenate([compact_out, jnp.zeros((1, h), dtype=compact_out.dtype)], axis=0)
     inv_full = jnp.full((t * top_k,), cap, dtype=jnp.int32)
     valid_slots = jnp.arange(cap, dtype=jnp.int32) < jnp.sum(local_mask)

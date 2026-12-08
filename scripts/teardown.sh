@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Upload results, profile traces, logs, and the compile cache to the bucket,
-# delete the VM, and list what is still running in the project.
-#
-#   scripts/teardown.sh NAME ZONE
-#
-# Flex-start VMs cannot be stopped and their disks are deleted with them, so
-# anything not uploaded here is lost.
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
