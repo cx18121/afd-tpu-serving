@@ -29,6 +29,8 @@ AFD_RPA_BKV="${AFD_RPA_BKV:-0}"
 MIXED_CHUNK="${SGLANG_MIXED_CHUNK:-0}"
 CHUNKED_PREFILL="${SGLANG_CHUNKED_PREFILL_SIZE:-}"
 SGLANG_PROFILE="${SGLANG_PROFILE:-1}"
+PROFILE_PROMPTS_N=32
+PROFILE_STEADY_USERS=0
 INPUT_LEN="${SGLANG_INPUT_LEN:-1024}"
 OUTPUT_LEN="${SGLANG_OUTPUT_LEN:-256}"
 KV_DTYPE="${SGLANG_KV_DTYPE:-auto}"
@@ -191,6 +193,18 @@ case "$MODE" in
   sglang_afd4_pp_pallas_prefill_4k)
     AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
     INPUT_LEN=4096; OUTPUT_LEN=256; MAX_REQS=512; CONCURRENCIES="64 256"; SGLANG_PROFILE=0
+    ;;
+  sglang_diag_coloc)
+    AFD_INT8_EXPERTS=1; CONCURRENCIES="128"; PROFILE_PROMPTS_N=128; PROFILE_STEADY_USERS=128
+    SERVE_ARGS=(--tp-size 8 --dp-size 4 --ep-size 8)
+    ;;
+  sglang_diag_coloc_mixed)
+    AFD_INT8_EXPERTS=1; CONCURRENCIES="128"; MIXED_CHUNK=1; SGLANG_PROFILE=0
+    SERVE_ARGS=(--tp-size 8 --dp-size 4 --ep-size 8)
+    ;;
+  sglang_diag_afd)
+    AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
+    MAX_REQS=1024; CONCURRENCIES="128"; PROFILE_PROMPTS_N=128; PROFILE_STEADY_USERS=128
     ;;
   sglang_afd4_pp_pallas_prefill_1k)
     AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
@@ -443,12 +457,46 @@ for c in $CONCURRENCIES; do
   upload_results
 done
 
+if [ "$PROFILE_STEADY_USERS" -gt 0 ]; then
+  echo "$(date -Is) capturing steady-state decode profile at $PROFILE_STEADY_USERS users"
+  python3 - "$MODEL" "$PORT" "$PROFILE_STEADY_USERS" "$INPUT_LEN" "$OUTPUT_LEN" <<'PY' || echo "WARN: steady-state profiling failed"
+import concurrent.futures, json, random, sys, time, urllib.request
+
+model, port, users, in_len, out_len = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+headers = {"Content-Type": "application/json"}
+
+def post(path, payload, timeout=120):
+    req = urllib.request.Request(f"http://localhost:{port}{path}", json.dumps(payload).encode(), headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="ignore")
+
+rng = random.Random(7)
+prompts = [[rng.randint(100, 10000) for _ in range(in_len)] for _ in range(users)]
+
+def send_one(p):
+    return post("/v1/completions", {"model": model, "prompt": p, "temperature": 0, "max_tokens": max(out_len, 1024), "ignore_eos": True}, timeout=900)
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=users) as pool:
+    futures = [pool.submit(send_one, p) for p in prompts]
+    time.sleep(10)
+    post("/start_profile", {"output_dir": f"/profile/steady_c{users}", "num_steps": 5})
+    for f in futures:
+        f.result()
+try:
+    post("/stop_profile", {})
+except Exception:
+    pass
+print("STEADY_PROFILE_OK")
+PY
+fi
+
 if [ "$SGLANG_PROFILE" = 1 ]; then
   echo "$(date -Is) capturing post-bench prefill+decode profile"
-  python3 - "$MODEL" "$PORT" "$PROFILE_DIR" "$RESULTS/profile_summary.json" "$INPUT_LEN" <<'PY' || echo "WARN: post-bench profiling failed"
+  python3 - "$MODEL" "$PORT" "$PROFILE_DIR" "$RESULTS/profile_summary.json" "$INPUT_LEN" "$PROFILE_PROMPTS_N" <<'PY' || echo "WARN: post-bench profiling failed"
 import collections, concurrent.futures, gzip, json, pathlib, random, sys, time, urllib.request
 
 model, port, prof_dir, out_summary, in_len = sys.argv[1], int(sys.argv[2]), pathlib.Path(sys.argv[3]), sys.argv[4], int(sys.argv[5])
+n_prompts = int(sys.argv[6])
 headers = {"Content-Type": "application/json"}
 
 def post(path, payload):
@@ -468,7 +516,7 @@ except Exception as e:
     post("/start_profile", {"output_dir": "/profile", "num_steps": 5})
 
 rng = random.Random(123)
-prompts = [[rng.randint(100, 10000) for _ in range(in_len)] for _ in range(32)]
+prompts = [[rng.randint(100, 10000) for _ in range(in_len)] for _ in range(n_prompts)]
 
 def send_one(p):
     body = {"model": model, "prompt": p, "temperature": 0, "max_tokens": 16, "ignore_eos": True}
@@ -476,7 +524,7 @@ def send_one(p):
     with urllib.request.urlopen(req, timeout=300) as resp:
         return resp.read()
 
-with concurrent.futures.ThreadPoolExecutor(max_workers=32) as pool:
+with concurrent.futures.ThreadPoolExecutor(max_workers=n_prompts) as pool:
     list(pool.map(send_one, prompts))
 
 try:
