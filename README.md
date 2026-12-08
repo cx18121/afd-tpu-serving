@@ -1,24 +1,18 @@
 # Improving the LLM Serving Pareto Frontier with AFD on TPUs
 
-CS 5470 Team 27 (Charlie Xue, Rohan Anne, Akhil Chilaka, Jerry Ji).
-
 We build and optimize attention-FFN disaggregation (AFD) for Mixture-of-Experts serving on 8 Cloud TPU v6e chips using `Qwen/Qwen3-30B-A3B` (48 layers, 128 experts, top-8 routing). Splitting 4 attention chips from 4 expert chips in pure JAX (`sglang-jax`) beats colocated serving (4 replicas of 2 chips, 8-bit expert weights) by up to **+46% output throughput** and **3.0x lower TPOT** at 512 concurrent users.
 
-## Poster
-
 [![Improving the LLM serving Pareto frontier with AFD on TPUs](poster/poster.png)](poster/poster.pdf)
-
-Click the image above or open [`poster/poster.pdf`](poster/poster.pdf) for the full-resolution vector PDF.
 
 ## Key Results
 
 Head-to-head comparison at 512 concurrent users on 8 TPU v6e chips (8-bit expert weights for both AFD and colocated):
 
-| Workload (in / out) | AFD output tok/s | Colocated output tok/s | Throughput delta | AFD TPOT | Colocated TPOT |
-|---|---:|---:|---:|---:|---:|
-| Default chat (1K / 256) | **7,420** | 5,085 | **+45.9%** | **45.5 ms** | 62.6 ms |
-| Long prompt (4K / 256) | **2,023** | 1,426 | **+41.9%** | **54.2 ms** | 164.4 ms |
-| Long output (256 / 1K) | **18,886** | 15,905 | **+18.7%** | **25.4 ms** | 29.3 ms |
+| Workload (in / out)     | AFD output tok/s | Colocated output tok/s | Throughput delta |    AFD TPOT | Colocated TPOT |
+| ----------------------- | ---------------: | ---------------------: | ---------------: | ----------: | -------------: |
+| Default chat (1K / 256) |        **7,420** |                  5,085 |       **+45.9%** | **45.5 ms** |        62.6 ms |
+| Long prompt (4K / 256)  |        **2,023** |                  1,426 |       **+41.9%** | **54.2 ms** |       164.4 ms |
+| Long output (256 / 1K)  |       **18,886** |                 15,905 |       **+18.7%** | **25.4 ms** |        29.3 ms |
 
 Our midpoint prototype on vLLM (`vllm-torchtpu`) trailed colocated serving by 44% at 128 users. Three fixes turned that into a win:
 
