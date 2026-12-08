@@ -13,7 +13,11 @@ set -Eeuo pipefail
 source "$(dirname "$0")/config.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-MODE=${1:?usage: vm_baseline.sh smoke|tp8_ep|dp2_tp4_ep|tp4_ep}
+MODE=${1:?usage: vm_baseline.sh smoke|tp8_ep|dp2_tp4_ep|tp4_ep|tp8_ep_hi|dp2_tp4_ep_hi}
+# <layout>_hi: the same vLLM layout with room for 512 concurrent requests,
+# measured with the sglang-jax client (afd/bench_client.py) and its prompt
+# counts, so the numbers compare directly with the sglang-jax AFD runs.
+LAYOUT=${MODE%_hi}
 W=$VM_WORKDIR
 STATUS_FILE=$W/logs/$MODE.status
 CONTAINER=afd-vllm
@@ -40,14 +44,18 @@ LENGTHS="${LENGTHS:-exact}"
 #    leaves several times the KV space the c=128 sweep needs.
 #  - --max-num-seqs 128 (per replica): covers c=128 and skips compiling the
 #    256/512 batch buckets.
+MAX_NUM_SEQS=128
+if [ "$LAYOUT" != "$MODE" ]; then
+  MAX_NUM_SEQS=$([ "$LAYOUT" = dp2_tp4_ep ] && echo 256 || echo 512)
+fi
 MOE_ARGS=(--enable-expert-parallel --attention-backend CUSTOM
-  --max-model-len 4096 --max-num-batched-tokens 4096 --max-num-seqs 128
+  --max-model-len 4096 --max-num-batched-tokens 4096 --max-num-seqs $MAX_NUM_SEQS
   --gpu-memory-utilization 0.92 --async-scheduling --no-enable-prefix-caching
   --profiler-config.profiler torch --profiler-config.torch_profiler_dir /profile
   --profiler-config.ignore_frontend true)
 MOE_CONCURRENCIES="${CONCURRENCIES:-1 4 8 16 32 64 128}"
 
-case "$MODE" in
+case "$LAYOUT" in
   smoke)
     MODEL=Qwen/Qwen3-0.6B
     # Default attention backend on purpose: Qwen3-0.6B has 8 KV heads on one
@@ -63,7 +71,7 @@ case "$MODE" in
     ;;
   tp8_ep|dp2_tp4_ep|tp4_ep|afd_dp2)
     MODEL=Qwen/Qwen3-30B-A3B
-    case "$MODE" in
+    case "$LAYOUT" in
       tp8_ep)     SERVE_ARGS=(--tensor-parallel-size 8 "${MOE_ARGS[@]}") ;;
       # One API server: vLLM otherwise starts one per DP rank.
       dp2_tp4_ep) SERVE_ARGS=(--data-parallel-size 2 --tensor-parallel-size 4
@@ -88,6 +96,14 @@ case "$MODE" in
     ;;
   *) echo "unknown mode $MODE" >&2; exit 2 ;;
 esac
+
+if [ "$LAYOUT" != "$MODE" ]; then
+  BENCH_CLIENT=sglang
+  CONCURRENCIES="128 256 384 512"
+  RUN_EXTRAS=0
+  WARMUPS="4:8 512:512"
+  PROFILE_CONCURRENCY=""
+fi
 
 case "$MODE" in
   smoke) RUN_NAME=smoke ;;
@@ -247,10 +263,18 @@ bench() {  # bench ISL OSL CONCURRENCY NUM_PROMPTS RESULT_NAME [extra args...]
     ${PIN_HEADER:+--header "$PIN_HEADER"} "$@"
 }
 
+measure() {  # measure ISL OSL CONCURRENCY NUM_PROMPTS RESULT_NAME
+  if [ "${BENCH_CLIENT:-vllm}" = sglang ]; then
+    python3 "$HERE/bench_client.py" "$MODEL" "$PORT" "$3" "$4" "$RESULTS/$5.json" "$1" "$2"
+  else
+    bench "$@"
+  fi
+}
+
 first_wl=${WORKLOADS%% *}
 for w in $WARMUPS; do
   echo "$(date -Is) warmup c=${w%%:*} n=${w##*:} (discarded)"
-  bench "${first_wl%%:*}" "${first_wl##*:}" "${w%%:*}" "${w##*:}" "warmup_c${w%%:*}" \
+  measure "${first_wl%%:*}" "${first_wl##*:}" "${w%%:*}" "${w##*:}" "warmup_c${w%%:*}" \
     > "$W/logs/${MODE}_warmup_c${w%%:*}.log" 2>&1
   rm -f "$RESULTS/warmup_c${w%%:*}.json"
 done
@@ -263,10 +287,16 @@ for r in $(seq 1 "$RUNS"); do
   for wl in $WORKLOADS; do
     isl=${wl%%:*} osl=${wl##*:}
     for c in $CONCURRENCIES; do
-      if [ "$NUM_PROMPTS" = auto ]; then n=$(( 5 * c > 40 ? 5 * c : 40 )); else n=$NUM_PROMPTS; fi
-      name="w${isl}x${osl}$([ "$LENGTHS" = range ] || echo e)_c${c}_r$r"
+      if [ "${BENCH_CLIENT:-vllm}" = sglang ]; then
+        # vm_sglang.sh's prompt counts: 5 waves, 40 to 256 prompts, at least c.
+        n=$(( 5 * c > 40 ? 5 * c : 40 )); [ "$n" -gt 256 ] && n=256; [ "$n" -lt "$c" ] && n=$c
+        name="sglang_c${c}_r$r"
+      else
+        if [ "$NUM_PROMPTS" = auto ]; then n=$(( 5 * c > 40 ? 5 * c : 40 )); else n=$NUM_PROMPTS; fi
+        name="w${isl}x${osl}$([ "$LENGTHS" = range ] || echo e)_c${c}_r$r"
+      fi
       echo "$(date -Is) benchmark $name n=$n repeat $r/$RUNS"
-      bench "$isl" "$osl" "$c" "$n" "$name" 2>&1 | tee "$W/logs/${MODE}_${name}.log"
+      measure "$isl" "$osl" "$c" "$n" "$name" 2>&1 | tee "$W/logs/${MODE}_${name}.log"
       upload_results
     done
   done
