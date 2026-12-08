@@ -1,0 +1,300 @@
+{
+  "decode/plugins/profile/2026_12_08_21_48_06/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_prefillfix_gather/decode/plugins/profile/2026_12_08_21_48_06/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 886.759,
+          "all_reduce": 493.468,
+          "attention_rpa": 45.553,
+          "all_gather": 31.567,
+          "reduce_scatter": 25.601,
+          "copy_dma": 20.673
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(1532510617588423065)",
+            587.896
+          ],
+          [
+            "jit_jitted_run_model(14325493573542048006)",
+            79.994
+          ],
+          [
+            "all-reduce.287",
+            6.006
+          ],
+          [
+            "all-reduce.216",
+            5.442
+          ],
+          [
+            "all-reduce.250",
+            5.436
+          ],
+          [
+            "all-reduce.274",
+            5.436
+          ],
+          [
+            "all-reduce.210",
+            5.434
+          ],
+          [
+            "all-reduce.203",
+            5.431
+          ],
+          [
+            "all-reduce.264",
+            5.43
+          ],
+          [
+            "all-reduce.222",
+            5.429
+          ],
+          [
+            "all-reduce.230",
+            5.427
+          ],
+          [
+            "all-reduce.204",
+            5.427
+          ],
+          [
+            "all-reduce.248",
+            5.426
+          ],
+          [
+            "all-reduce.197",
+            5.426
+          ],
+          [
+            "all-reduce.258",
+            5.426
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 1650.245,
+          "moe_gmm": 100.983,
+          "all_reduce": 61.603,
+          "all_gather": 33.555,
+          "reduce_scatter": 16.268,
+          "copy_dma": 4.256
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(1532510617588423065)",
+            582.035
+          ],
+          [
+            "jit_jitted_run_model(14325493573542048006)",
+            80.38
+          ],
+          [
+            "conditional.327",
+            6.118
+          ],
+          [
+            "conditional.339",
+            6.107
+          ],
+          [
+            "conditional.343",
+            6.1
+          ],
+          [
+            "conditional.311",
+            6.081
+          ],
+          [
+            "conditional.319",
+            6.074
+          ],
+          [
+            "conditional.303",
+            6.071
+          ],
+          [
+            "conditional.359",
+            6.068
+          ],
+          [
+            "conditional.345",
+            6.062
+          ],
+          [
+            "conditional.367",
+            6.056
+          ],
+          [
+            "conditional.329",
+            6.051
+          ],
+          [
+            "conditional.331",
+            6.045
+          ],
+          [
+            "conditional.335",
+            6.042
+          ],
+          [
+            "conditional.315",
+            6.031
+          ]
+        ]
+      }
+    }
+  },
+  "prefill/plugins/profile/2026_12_08_21_47_47/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_prefillfix_gather/prefill/plugins/profile/2026_12_08_21_47_47/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 3131.436,
+          "all_reduce": 2088.375,
+          "all_gather": 143.701,
+          "attention_rpa": 91.382,
+          "copy_dma": 82.249,
+          "reduce_scatter": 57.969
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(1532510617588423065)",
+            2493.026
+          ],
+          [
+            "jit_jitted_run_model(11254499968462123215)",
+            85.494
+          ],
+          [
+            "all-reduce.192",
+            27.115
+          ],
+          [
+            "all-reduce.287",
+            24.024
+          ],
+          [
+            "all-reduce.250",
+            21.751
+          ],
+          [
+            "all-reduce.274",
+            21.746
+          ],
+          [
+            "all-reduce.198",
+            21.746
+          ],
+          [
+            "all-reduce.275",
+            21.745
+          ],
+          [
+            "all-reduce.251",
+            21.742
+          ],
+          [
+            "all-reduce.210",
+            21.738
+          ],
+          [
+            "all-reduce.196",
+            21.727
+          ],
+          [
+            "all-reduce.199",
+            21.724
+          ],
+          [
+            "all-reduce.194",
+            21.724
+          ],
+          [
+            "all-reduce.226",
+            21.723
+          ],
+          [
+            "all-reduce.211",
+            21.723
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 6525.067,
+          "moe_gmm": 331.863,
+          "all_reduce": 260.218,
+          "all_gather": 155.352,
+          "copy_dma": 16.572,
+          "reduce_scatter": 13.727
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(1532510617588423065)",
+            2492.176
+          ],
+          [
+            "jit_jitted_run_model(11254499968462123215)",
+            85.183
+          ],
+          [
+            "conditional.291",
+            27.658
+          ],
+          [
+            "conditional.329",
+            22.373
+          ],
+          [
+            "conditional.321",
+            22.368
+          ],
+          [
+            "conditional.305",
+            22.35
+          ],
+          [
+            "conditional.465",
+            22.347
+          ],
+          [
+            "conditional.377",
+            22.343
+          ],
+          [
+            "conditional.477",
+            22.341
+          ],
+          [
+            "conditional.425",
+            22.333
+          ],
+          [
+            "conditional.375",
+            22.327
+          ],
+          [
+            "conditional.369",
+            22.324
+          ],
+          [
+            "conditional.337",
+            22.323
+          ],
+          [
+            "conditional.449",
+            22.323
+          ],
+          [
+            "conditional.365",
+            22.321
+          ]
+        ]
+      }
+    }
+  }
+}
