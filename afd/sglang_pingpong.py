@@ -131,6 +131,22 @@ def _pallas_bidir_ring_ag_qproj(src_packed, h_norm, w_q, collective_id=0):
     )(src_packed, h_norm, w_q)
 
 
+def psum_scatter_rows(x):
+    """Reduce-scatter over "data" along rows, split into column chunks of at most
+    AFD_RS_CHUNK_MB megabytes (default 16, 0 disables). XLA lowers a 64 MB prefill
+    reduce-scatter as an all-reduce plus a slice; 16 MB chunks stay reduce-scatters
+    (run 20261208-160621: +7.9% at 128 users)."""
+    chunk_mb = float(os.environ.get("AFD_RS_CHUNK_MB", "16"))
+    total_mb = x.size * x.dtype.itemsize / 2**20
+    n = int(-(-total_mb // chunk_mb)) if chunk_mb > 0 else 1
+    while n > 1 and x.shape[1] % n:
+        n += 1
+    if n <= 1:
+        return lax.psum_scatter(x, "data", scatter_dimension=0, tiled=True)
+    parts = jnp.split(x, n, axis=1)
+    return jnp.concatenate([lax.psum_scatter(c, "data", scatter_dimension=0, tiled=True) for c in parts], axis=1)
+
+
 def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
     orig_model_call = qwen3_mod.QWen3MoeModel.__call__
 
@@ -475,7 +491,7 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                     is_attn, branch_a1, branch_m0, operand=kv_in
                 )
                 ag_next = pack_only(hp1, tw1, ti1) if use_pallas_ag else pack_and_gather(hp1, tw1, ti1)
-                m0_out = lax.psum_scatter(m0_full, "data", scatter_dimension=0, tiled=True)
+                m0_out = psum_scatter_rows(m0_full)
                 h0_next = lax.cond(is_attn, lambda p: p[0] + p[1], lambda p: p[0], (res0_in, m0_out))
                 return res1, h0_next, ag_next, kv_done
 
@@ -531,7 +547,7 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                         is_attn, branch_a0, branch_m1, operand=kv_in
                     )
                     ag_next = pack_only(hp0_n, tw0_n, ti0_n) if use_pallas_ag else pack_and_gather(hp0_n, tw0_n, ti0_n)
-                    m1_out = lax.psum_scatter(m1_full, "data", scatter_dimension=0, tiled=True)
+                    m1_out = psum_scatter_rows(m1_full)
                     h1_next = lax.cond(is_attn, lambda p: p[0] + p[1], lambda p: p[0], (res1_in, m1_out))
                     return res0_n, h1_next, ag_next, kv_m
 
@@ -566,7 +582,7 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                         return jnp.concatenate([m1, pad], axis=0)
 
                     m1_full = lax.cond(is_attn, lambda _: zero_full, branch_m1, operand=None)
-                    m1_out = lax.psum_scatter(m1_full, "data", scatter_dimension=0, tiled=True)
+                    m1_out = psum_scatter_rows(m1_full)
                     h1_done = lax.cond(is_attn, lambda p: p[0] + p[1], lambda p: p[0], (res1_in, m1_out))
                     return jnp.concatenate([h0_in, h1_done], axis=0)
 
