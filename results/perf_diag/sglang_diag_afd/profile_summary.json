@@ -1,0 +1,449 @@
+{
+  "decode/plugins/profile/2026_12_08_20_18_05/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_diag_afd/decode/plugins/profile/2026_12_08_20_18_05/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 595.988,
+          "all_reduce": 238.942,
+          "attention_rpa": 42.023,
+          "reduce_scatter": 26.247,
+          "all_gather": 26.146,
+          "copy_dma": 17.445
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(11052092691363247529)",
+            316.493
+          ],
+          [
+            "jit_jitted_run_model(14325493573542048006)",
+            81.355
+          ],
+          [
+            "all-reduce.191",
+            3.531
+          ],
+          [
+            "all-reduce.169",
+            3.44
+          ],
+          [
+            "all-reduce.142",
+            3.434
+          ],
+          [
+            "all-reduce.178",
+            3.424
+          ],
+          [
+            "all-reduce.188",
+            3.421
+          ],
+          [
+            "all-reduce.154",
+            3.403
+          ],
+          [
+            "all-reduce.143",
+            3.384
+          ],
+          [
+            "all-reduce.189",
+            3.358
+          ],
+          [
+            "all-reduce.168",
+            3.354
+          ],
+          [
+            "all-reduce.179",
+            3.327
+          ],
+          [
+            "all-reduce.170",
+            3.321
+          ],
+          [
+            "all-reduce.155",
+            3.29
+          ],
+          [
+            "all-reduce.166",
+            3.276
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 864.343,
+          "moe_gmm": 88.781,
+          "all_reduce": 68.892,
+          "all_gather": 28.4,
+          "reduce_scatter": 16.895,
+          "copy_dma": 3.635
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(11052092691363247529)",
+            319.04
+          ],
+          [
+            "jit_jitted_run_model(14325493573542048006)",
+            79.153
+          ],
+          [
+            "conditional.383",
+            3.95
+          ],
+          [
+            "conditional.475",
+            3.942
+          ],
+          [
+            "conditional.335",
+            3.88
+          ],
+          [
+            "conditional.385",
+            3.786
+          ],
+          [
+            "conditional.477",
+            3.745
+          ],
+          [
+            "conditional.367",
+            3.703
+          ],
+          [
+            "conditional.347",
+            3.67
+          ],
+          [
+            "conditional.431",
+            3.668
+          ],
+          [
+            "conditional.339",
+            3.654
+          ],
+          [
+            "conditional.395",
+            3.613
+          ],
+          [
+            "conditional.337",
+            3.612
+          ],
+          [
+            "conditional.447",
+            3.603
+          ],
+          [
+            "conditional.423",
+            3.597
+          ]
+        ]
+      }
+    }
+  },
+  "prefill/plugins/profile/2026_12_08_20_17_48/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_diag_afd/prefill/plugins/profile/2026_12_08_20_17_48/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 2251.104,
+          "all_reduce": 1213.402,
+          "all_gather": 144.336,
+          "attention_rpa": 89.817,
+          "copy_dma": 82.452,
+          "reduce_scatter": 57.331
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(11052092691363247529)",
+            1616.504
+          ],
+          [
+            "jit_jitted_run_model(9386626133246603076)",
+            85.304
+          ],
+          [
+            "all-reduce.96",
+            14.399
+          ],
+          [
+            "all-reduce.97",
+            14.381
+          ],
+          [
+            "all-reduce.191",
+            14.301
+          ],
+          [
+            "all-reduce.111",
+            13.798
+          ],
+          [
+            "all-reduce.110",
+            13.786
+          ],
+          [
+            "all-reduce.142",
+            13.741
+          ],
+          [
+            "all-reduce.143",
+            13.718
+          ],
+          [
+            "all-reduce.188",
+            13.68
+          ],
+          [
+            "all-reduce.178",
+            13.654
+          ],
+          [
+            "all-reduce.155",
+            13.628
+          ],
+          [
+            "all-reduce.154",
+            13.611
+          ],
+          [
+            "all-reduce.179",
+            13.565
+          ],
+          [
+            "all-reduce.189",
+            13.557
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 3700.421,
+          "all_reduce": 350.109,
+          "moe_gmm": 332.567,
+          "all_gather": 155.583,
+          "copy_dma": 16.43,
+          "reduce_scatter": 15.639
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(11052092691363247529)",
+            1612.878
+          ],
+          [
+            "jit_jitted_run_model(9386626133246603076)",
+            84.684
+          ],
+          [
+            "conditional.291",
+            14.918
+          ],
+          [
+            "conditional.321",
+            14.38
+          ],
+          [
+            "conditional.385",
+            14.33
+          ],
+          [
+            "conditional.319",
+            14.301
+          ],
+          [
+            "conditional.383",
+            14.285
+          ],
+          [
+            "conditional.475",
+            14.15
+          ],
+          [
+            "conditional.477",
+            14.111
+          ],
+          [
+            "conditional.337",
+            13.564
+          ],
+          [
+            "conditional.335",
+            13.496
+          ],
+          [
+            "conditional.369",
+            13.228
+          ],
+          [
+            "conditional.433",
+            13.194
+          ],
+          [
+            "conditional.449",
+            13.193
+          ],
+          [
+            "conditional.367",
+            13.157
+          ]
+        ]
+      }
+    }
+  },
+  "steady_c128/plugins/profile/2026_12_08_20_17_24/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_diag_afd/steady_c128/plugins/profile/2026_12_08_20_17_24/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 102.332,
+          "attention_rpa": 16.872,
+          "reduce_scatter": 10.42,
+          "copy_dma": 0.738,
+          "all_reduce": 0.117,
+          "all_gather": 0.042
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(4269448107408502732)",
+            43.136
+          ],
+          [
+            "conditional.483",
+            1.2
+          ],
+          [
+            "fusion.1547",
+            1.2
+          ],
+          [
+            "barrier-cores",
+            0.491
+          ],
+          [
+            "conditional.290",
+            0.347
+          ],
+          [
+            "reduce_scatter.767",
+            0.33
+          ],
+          [
+            "conditional.311",
+            0.324
+          ],
+          [
+            "conditional.337",
+            0.314
+          ],
+          [
+            "conditional.299",
+            0.303
+          ],
+          [
+            "conditional.295",
+            0.303
+          ],
+          [
+            "conditional.315",
+            0.303
+          ],
+          [
+            "conditional.339",
+            0.303
+          ],
+          [
+            "conditional.303",
+            0.303
+          ],
+          [
+            "conditional.319",
+            0.302
+          ],
+          [
+            "conditional.307",
+            0.302
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 89.421,
+          "moe_gmm": 18.855,
+          "reduce_scatter": 6.811,
+          "copy_dma": 0.089,
+          "all_reduce": 0.077,
+          "all_gather": 0.047
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(4269448107408502732)",
+            42.537
+          ],
+          [
+            "barrier-cores",
+            1.656
+          ],
+          [
+            "jit_jitted_sampler(4941653191232871404)",
+            1.415
+          ],
+          [
+            "conditional.351",
+            0.415
+          ],
+          [
+            "shard_map.18454",
+            0.408
+          ],
+          [
+            "conditional.291",
+            0.39
+          ],
+          [
+            "conditional.299",
+            0.381
+          ],
+          [
+            "conditional.293",
+            0.373
+          ],
+          [
+            "conditional.331",
+            0.373
+          ],
+          [
+            "conditional.333",
+            0.372
+          ],
+          [
+            "conditional.297",
+            0.371
+          ],
+          [
+            "conditional.295",
+            0.37
+          ],
+          [
+            "conditional.301",
+            0.365
+          ],
+          [
+            "conditional.337",
+            0.361
+          ],
+          [
+            "conditional.335",
+            0.354
+          ]
+        ]
+      }
+    }
+  }
+}

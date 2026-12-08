@@ -1,0 +1,449 @@
+{
+  "decode/plugins/profile/2026_12_08_20_24_54/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_diag_coloc/decode/plugins/profile/2026_12_08_20_24_54/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 210.723,
+          "moe_gmm": 16.385,
+          "all_gather": 15.914,
+          "attention_rpa": 13.973,
+          "all_reduce": 3.457,
+          "copy_dma": 1.524
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(2796022532152395474)",
+            74.459
+          ],
+          [
+            "jit_jitted_run_model(17722349473986033852)",
+            56.071
+          ],
+          [
+            "barrier-cores",
+            1.092
+          ],
+          [
+            "fusion.290",
+            1.057
+          ],
+          [
+            "gather_fusion.81",
+            0.891
+          ],
+          [
+            "gather_fusion.79",
+            0.889
+          ],
+          [
+            "gather_fusion.93",
+            0.888
+          ],
+          [
+            "gather_fusion.77",
+            0.888
+          ],
+          [
+            "gather_fusion.90",
+            0.888
+          ],
+          [
+            "gather_fusion.68",
+            0.887
+          ],
+          [
+            "gather_fusion.78",
+            0.887
+          ],
+          [
+            "gather_fusion.69",
+            0.887
+          ],
+          [
+            "gather_fusion.71",
+            0.887
+          ],
+          [
+            "gather_fusion.89",
+            0.886
+          ],
+          [
+            "gather_fusion.80",
+            0.886
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 216.707,
+          "moe_gmm": 19.684,
+          "attention_rpa": 16.49,
+          "all_gather": 13.964,
+          "all_reduce": 3.507,
+          "copy_dma": 1.594
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(2796022532152395474)",
+            79.078
+          ],
+          [
+            "jit_jitted_run_model(17722349473986033852)",
+            56.333
+          ],
+          [
+            "barrier-cores",
+            1.361
+          ],
+          [
+            "fusion.290",
+            1.06
+          ],
+          [
+            "gather_fusion.66",
+            0.898
+          ],
+          [
+            "gather_fusion.78",
+            0.89
+          ],
+          [
+            "gather_fusion.81",
+            0.89
+          ],
+          [
+            "gather_fusion.68",
+            0.889
+          ],
+          [
+            "gather_fusion.93",
+            0.889
+          ],
+          [
+            "gather_fusion.80",
+            0.889
+          ],
+          [
+            "gather_fusion.77",
+            0.888
+          ],
+          [
+            "gather_fusion.90",
+            0.887
+          ],
+          [
+            "gather_fusion.71",
+            0.887
+          ],
+          [
+            "gather_fusion.69",
+            0.887
+          ],
+          [
+            "gather_fusion.94",
+            0.887
+          ]
+        ]
+      }
+    }
+  },
+  "prefill/plugins/profile/2026_12_08_20_24_39/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_diag_coloc/prefill/plugins/profile/2026_12_08_20_24_39/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 5171.777,
+          "all_gather": 240.73,
+          "moe_gmm": 229.316,
+          "attention_rpa": 73.48,
+          "all_reduce": 49.438,
+          "copy_dma": 44.559
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(6175128266685925158)",
+            2903.558
+          ],
+          [
+            "gather_fusion.1",
+            19.55
+          ],
+          [
+            "gather_fusion.65",
+            16.512
+          ],
+          [
+            "gather_fusion.50",
+            16.51
+          ],
+          [
+            "gather_fusion.57",
+            16.5
+          ],
+          [
+            "gather_fusion.52",
+            16.5
+          ],
+          [
+            "gather_fusion.53",
+            16.5
+          ],
+          [
+            "gather_fusion.56",
+            16.499
+          ],
+          [
+            "gather_fusion.68",
+            16.498
+          ],
+          [
+            "gather_fusion.55",
+            16.495
+          ],
+          [
+            "gather_fusion.80",
+            16.491
+          ],
+          [
+            "gather_fusion.69",
+            16.491
+          ],
+          [
+            "gather_fusion.62",
+            16.489
+          ],
+          [
+            "gather_fusion.58",
+            16.488
+          ],
+          [
+            "gather_fusion.91",
+            16.488
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 5173.936,
+          "moe_gmm": 258.741,
+          "all_gather": 215.791,
+          "attention_rpa": 69.904,
+          "all_reduce": 49.013,
+          "copy_dma": 44.539
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(6175128266685925158)",
+            2904.782
+          ],
+          [
+            "gather_fusion.1",
+            19.54
+          ],
+          [
+            "gather_fusion.50",
+            16.514
+          ],
+          [
+            "gather_fusion.65",
+            16.51
+          ],
+          [
+            "gather_fusion.57",
+            16.505
+          ],
+          [
+            "gather_fusion.55",
+            16.505
+          ],
+          [
+            "gather_fusion.52",
+            16.5
+          ],
+          [
+            "gather_fusion.53",
+            16.497
+          ],
+          [
+            "gather_fusion.62",
+            16.495
+          ],
+          [
+            "gather_fusion.56",
+            16.494
+          ],
+          [
+            "gather_fusion.58",
+            16.493
+          ],
+          [
+            "gather_fusion.68",
+            16.492
+          ],
+          [
+            "gather_fusion.81",
+            16.489
+          ],
+          [
+            "gather_fusion.69",
+            16.489
+          ],
+          [
+            "gather_fusion.91",
+            16.489
+          ]
+        ]
+      }
+    }
+  },
+  "steady_c128/plugins/profile/2026_12_08_20_24_20/rohananne-spot-asia-south1-c.trace.json.gz": {
+    "trace_file": "/opt/afd/profile/sglang_diag_coloc/steady_c128/plugins/profile/2026_12_08_20_24_20/rohananne-spot-asia-south1-c.trace.json.gz",
+    "chips": {
+      "/device:TPU:0": {
+        "categories_ms": {
+          "other": 52.548,
+          "attention_rpa": 9.299,
+          "moe_gmm": 6.372,
+          "all_gather": 5.483,
+          "all_reduce": 1.192,
+          "copy_dma": 0.17
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(17722349473986033852)",
+            37.016
+          ],
+          [
+            "barrier-cores",
+            0.686
+          ],
+          [
+            "fusion.290",
+            0.634
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.9",
+            0.226
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.8",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.4",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.19",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.17",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.10",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.5",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.7",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.13",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.14",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.15",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.11",
+            0.225
+          ]
+        ]
+      },
+      "/device:TPU:7": {
+        "categories_ms": {
+          "other": 53.26,
+          "attention_rpa": 9.44,
+          "moe_gmm": 7.363,
+          "all_gather": 5.584,
+          "all_reduce": 1.181,
+          "copy_dma": 0.172
+        },
+        "top_ops_ms": [
+          [
+            "jit_jitted_run_model(17722349473986033852)",
+            37.921
+          ],
+          [
+            "barrier-cores",
+            1.062
+          ],
+          [
+            "fusion.290",
+            0.636
+          ],
+          [
+            "jit_jitted_sampler(14727353331794754545)",
+            0.342
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.8",
+            0.226
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.7",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.17",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.5",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.23",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.9",
+            0.225
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.6",
+            0.224
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.22",
+            0.224
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.16",
+            0.224
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.18",
+            0.224
+          ],
+          [
+            "RPAd-p_128-bq_1_1-bkv_2048_2048.4",
+            0.224
+          ]
+        ]
+      }
+    }
+  }
+}
