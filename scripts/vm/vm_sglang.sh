@@ -209,6 +209,19 @@ case "$MODE" in
     AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
     MAX_REQS=1024; CONCURRENCIES="128"; PROFILE_PROMPTS_N=128; PROFILE_STEADY_USERS=128
     ;;
+  sglang_score_afd_*)
+    # sglang_score_afd_<chat|4k|dec>: corrected AFD stack (cap 2.0x, scheduler
+    # fix, chunked reduce-scatter) on the full grid, scored against vLLM
+    # dp2_tp4_ep_hi. chat also runs full GSM8K.
+    AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
+    AFD_COMPACT_CAP=2.0; MAX_REQS=1024; CONCURRENCIES="16 64 128 256 384 512"; SGLANG_PROFILE=0
+    case "${MODE#sglang_score_afd_}" in
+      chat) INPUT_LEN=1024; OUTPUT_LEN=256; SGLANG_GSM8K_LIMIT=1319 ;;
+      4k) INPUT_LEN=4096; OUTPUT_LEN=256 ;;
+      dec) INPUT_LEN=256; OUTPUT_LEN=1024 ;;
+      *) echo "unknown score workload $MODE" >&2; exit 2 ;;
+    esac
+    ;;
   sglang_final_*)
     # sglang_final_<capstats|cap15|cap20|coloc>: chat at 128 users with the
     # scheduler fix and chunked reduce-scatter. capstats logs per-call expert
@@ -482,11 +495,13 @@ run_bench() {
 run_bench 4 8 "$RESULTS/warmup_c4.json" >/dev/null 2>&1 || true
 rm -f "$RESULTS/warmup_c4.json"
 
-for c in $CONCURRENCIES; do
-  n=$(( 5 * c > 40 ? 5 * c : 40 ))
-  [ "$n" -gt 256 ] && n=256
-  [ "$n" -lt "$c" ] && n=$c
-  for r in $(seq 1 "${REPEATS:-1}"); do
+# Repeat the whole sweep (not each point back to back) so drift shows up as
+# spread between repeats instead of hiding inside one point.
+for r in $(seq 1 "${REPEATS:-1}"); do
+  for c in $CONCURRENCIES; do
+    n=$(( 5 * c > 40 ? 5 * c : 40 ))
+    [ "$n" -gt 256 ] && n=256
+    [ "$n" -lt "$c" ] && n=$c
     run_bench "$c" "$n" "$RESULTS/sglang_c${c}_r${r}.json" 2>&1 | tee "$W/logs/${MODE}_c${c}_r${r}.log"
     upload_results
   done
@@ -654,54 +669,7 @@ fi
 
 if [ "${SGLANG_GSM8K_LIMIT:-0}" -gt 0 ]; then
   echo "$(date -Is) running GSM8K (limit=$SGLANG_GSM8K_LIMIT)"
-  python3 - "$MODEL" "$PORT" "$SGLANG_GSM8K_LIMIT" "$RESULTS/gsm8k.json" <<'PY' || echo "WARN: gsm8k eval failed"
-import concurrent.futures, json, re, sys, urllib.request
-
-model, port, limit, out_path = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-rows = []
-for offset in range(0, limit, 100):
-    url = f"https://datasets-server.huggingface.co/rows?dataset=openai%2Fgsm8k&config=main&split=test&offset={offset}&length={min(limit - offset, 100)}"
-    page = json.load(urllib.request.urlopen(url, timeout=60))["rows"]
-    rows += page
-    if len(page) < min(limit - offset, 100):
-        break
-
-def extract_num(text):
-    m = re.search(r"####\s*(-?[\d,]+(?:\.\d+)?)", text)
-    if m:
-        return m.group(1).replace(",", "")
-    nums = re.findall(r"-?[\d,]+(?:\.\d+)?", text)
-    return nums[-1].replace(",", "") if nums else ""
-
-def eval_one(row):
-    q = row["row"]["question"]
-    gold = extract_num(row["row"]["answer"])
-    body = {
-        "model": model,
-        "temperature": 0,
-        "max_tokens": 512,
-        "messages": [
-            {"role": "system", "content": "Solve the math problem step by step and end with '#### <number>'."},
-            {"role": "user", "content": q},
-        ],
-        "chat_template_kwargs": {"enable_thinking": False},
-    }
-    req = urllib.request.Request(
-        f"http://localhost:{port}/v1/chat/completions",
-        json.dumps(body).encode(),
-        {"Content-Type": "application/json"},
-    )
-    reply = json.load(urllib.request.urlopen(req, timeout=300))["choices"][0]["message"]["content"]
-    pred = extract_num(reply)
-    return pred == gold
-
-with concurrent.futures.ThreadPoolExecutor(max_workers=32) as pool:
-    hits = list(pool.map(eval_one, rows))
-acc = sum(hits) / len(hits) if hits else 0.0
-res = {"n": len(hits), "correct": sum(hits), "accuracy": round(acc, 4), "per_question": [int(h) for h in hits]}
-json.dump(res, open(out_path, "w"), indent=2)
-print(f"GSM8K_OK n={len(hits)} correct={sum(hits)} accuracy={acc:.4f}")
-PY
+  python3 "$HERE/gsm8k_client.py" "$MODEL" "$PORT" "$SGLANG_GSM8K_LIMIT" "$RESULTS/gsm8k.json" || echo "WARN: gsm8k eval failed"
 fi
 
 docker rm -f "$CONTAINER" >/dev/null

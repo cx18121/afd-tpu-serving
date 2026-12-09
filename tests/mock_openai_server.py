@@ -83,9 +83,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"data: " + json.dumps(obj).encode() + b"\n\n")
             self.wfile.flush()
 
-        for _ in range(n):
+        for i in range(n):
             time.sleep(TOKEN_DELAY_S)
-            send({"choices": [{"index": 0, "text": " a", "finish_reason": None}]})
+            send({"choices": [{"index": 0, "text": " a",
+                               "finish_reason": "length" if i == n - 1 else None}]})
         send({"choices": [], "usage": {"prompt_tokens": len(str(prompt).split()),
                                        "completion_tokens": n, "total_tokens": n}})
         self.wfile.write(b"data: [DONE]\n\n")

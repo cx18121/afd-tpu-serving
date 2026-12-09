@@ -45,11 +45,13 @@ LENGTHS="${LENGTHS:-exact}"
 #  - --max-num-seqs 128 (per replica): covers c=128 and skips compiling the
 #    256/512 batch buckets.
 MAX_NUM_SEQS=128
+MAX_MODEL_LEN=4096
 if [ "$LAYOUT" != "$MODE" ]; then
   MAX_NUM_SEQS=$([ "$LAYOUT" = dp2_tp4_ep ] && echo 256 || echo 512)
+  MAX_MODEL_LEN=8192   # one setting for all three workloads, incl. 4096 in + 256 out
 fi
 MOE_ARGS=(--enable-expert-parallel --attention-backend CUSTOM
-  --max-model-len 4096 --max-num-batched-tokens 4096 --max-num-seqs $MAX_NUM_SEQS
+  --max-model-len $MAX_MODEL_LEN --max-num-batched-tokens 4096 --max-num-seqs $MAX_NUM_SEQS
   --gpu-memory-utilization 0.92 --async-scheduling --no-enable-prefix-caching
   --profiler-config.profiler torch --profiler-config.torch_profiler_dir /profile
   --profiler-config.ignore_frontend true)
@@ -99,10 +101,12 @@ esac
 
 if [ "$LAYOUT" != "$MODE" ]; then
   BENCH_CLIENT=sglang
-  CONCURRENCIES="128 256 384 512"
+  WORKLOADS="1024:256 4096:256 256:1024"
+  CONCURRENCIES="16 64 128 256 384 512"
   RUN_EXTRAS=0
   WARMUPS="4:8 512:512"
-  PROFILE_CONCURRENCY="128"
+  PROFILE_CONCURRENCY=""
+  GSM8K_FULL=1319
 fi
 
 case "$MODE" in
@@ -243,6 +247,14 @@ if [ "${RUN_EXTRAS:-0}" = 1 ] && [ "${GSM8K:-1}" = 1 ]; then
   upload_results
 fi
 
+# Full GSM8K with the same client as the sglang-jax runs (afd/gsm8k_client.py).
+if [ -n "${GSM8K_FULL:-}" ]; then
+  echo "$(date -Is) GSM8K (limit=$GSM8K_FULL, shared client)"
+  python3 "$HERE/gsm8k_client.py" "$MODEL" "$PORT" "$GSM8K_FULL" "$RESULTS/gsm8k.json" \
+    2>&1 | tee "$W/logs/${MODE}_gsm8k.log" || echo "WARN: GSM8K failed"
+  upload_results
+fi
+
 bench() {  # bench ISL OSL CONCURRENCY NUM_PROMPTS RESULT_NAME [extra args...]
   local isl=$1 osl=$2 c=$3 n=$4 name=$5; shift 5
   local len_args
@@ -286,11 +298,16 @@ RUNS=$([ "$MODE" = smoke ] && echo 1 || echo "${REPEATS:-1}")
 for r in $(seq 1 "$RUNS"); do
   for wl in $WORKLOADS; do
     isl=${wl%%:*} osl=${wl##*:}
+    if [ "${BENCH_CLIENT:-vllm}" = sglang ] && [ "$r" = 1 ]; then
+      echo "$(date -Is) warmup ${isl}x${osl} c=64 n=64 (discarded)"
+      measure "$isl" "$osl" 64 64 "warmup_w${isl}x${osl}" > "$W/logs/${MODE}_warmup_w${isl}x${osl}.log" 2>&1
+      rm -f "$RESULTS/warmup_w${isl}x${osl}.json"
+    fi
     for c in $CONCURRENCIES; do
       if [ "${BENCH_CLIENT:-vllm}" = sglang ]; then
         # vm_sglang.sh's prompt counts: 5 waves, 40 to 256 prompts, at least c.
         n=$(( 5 * c > 40 ? 5 * c : 40 )); [ "$n" -gt 256 ] && n=256; [ "$n" -lt "$c" ] && n=$c
-        name="sglang_c${c}_r$r"
+        name="sglang_w${isl}x${osl}_c${c}_r$r"
       else
         if [ "$NUM_PROMPTS" = auto ]; then n=$(( 5 * c > 40 ? 5 * c : 40 )); else n=$NUM_PROMPTS; fi
         name="w${isl}x${osl}$([ "$LENGTHS" = range ] || echo e)_c${c}_r$r"

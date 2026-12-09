@@ -22,6 +22,7 @@ def run_one(prompt):
     t0 = time.perf_counter()
     first = None
     chunks = 0
+    finish = None
     with urllib.request.urlopen(req, timeout=600) as resp:
         for raw in resp:
             line = raw.decode("utf-8", errors="ignore").strip()
@@ -33,15 +34,21 @@ def run_one(prompt):
             obj = json.loads(payload)
             if not obj.get("choices"):
                 continue
+            finish = obj["choices"][0].get("finish_reason") or finish
             txt = obj["choices"][0].get("text", "")
             if txt:
                 if first is None:
                     first = time.perf_counter()
                 chunks += 1
     t1 = time.perf_counter()
+    # A request that stops for "length" generated exactly out_len tokens; servers
+    # may pack several tokens into one stream chunk, so count tokens, not chunks.
+    full = finish == "length" or (isinstance(finish, dict) and finish.get("type") == "length")
+    tokens = out_len if full else chunks
     ttft_ms = (first - t0) * 1000.0 if first else (t1 - t0) * 1000.0
-    tpot_ms = ((t1 - first) * 1000.0 / max(chunks - 1, 1)) if first and chunks > 1 else 0.0
-    return {"ok": chunks > 0, "tokens": chunks, "ttft_ms": ttft_ms, "tpot_ms": tpot_ms, "e2el_ms": (t1 - t0) * 1000.0}
+    tpot_ms = ((t1 - first) * 1000.0 / max(tokens - 1, 1)) if first and tokens > 1 else 0.0
+    return {"ok": chunks > 0, "full": full, "tokens": tokens, "chunks": chunks,
+            "ttft_ms": ttft_ms, "tpot_ms": tpot_ms, "e2el_ms": (t1 - t0) * 1000.0}
 
 t_start = time.perf_counter()
 with concurrent.futures.ThreadPoolExecutor(max_workers=conc) as pool:
@@ -60,6 +67,8 @@ summary = {
     "failed": len(rows) - len(ok_rows),
     "duration_s": wall,
     "total_output_tokens": total_out,
+    "ended_early": sum(1 for r in ok_rows if not r["full"]),
+    "streamed_chunks": sum(r["chunks"] for r in ok_rows),
     "output_throughput": total_out / wall if wall > 0 else 0.0,
     "mean_ttft_ms": statistics.mean(ttfts) if ttfts else 0.0,
     "p99_ttft_ms": p99(ttfts),
