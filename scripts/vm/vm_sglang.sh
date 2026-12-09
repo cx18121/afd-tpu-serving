@@ -26,6 +26,8 @@ AFD_COMPACT_PREFILL="${AFD_COMPACT_PREFILL:-0}"
 AFD_PALLAS_RING_AG="${AFD_PALLAS_RING_AG:-0}"
 AFD_PREFILL_PINGPONG="${AFD_PREFILL_PINGPONG:-0}"
 AFD_RS_CHUNK_MB="${AFD_RS_CHUNK_MB:-16}"
+AFD_COMPACT_CAP="${AFD_COMPACT_CAP:-2.0}"
+AFD_LOG_CAP_STATS="${AFD_LOG_CAP_STATS:-0}"
 AFD_RPA_BKV="${AFD_RPA_BKV:-0}"
 MIXED_CHUNK="${SGLANG_MIXED_CHUNK:-0}"
 CHUNKED_PREFILL="${SGLANG_CHUNKED_PREFILL_SIZE:-}"
@@ -207,6 +209,25 @@ case "$MODE" in
     AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
     MAX_REQS=1024; CONCURRENCIES="128"; PROFILE_PROMPTS_N=128; PROFILE_STEADY_USERS=128
     ;;
+  sglang_final_*)
+    # sglang_final_<capstats|cap15|cap20|coloc>: chat at 128 users with the
+    # scheduler fix and chunked reduce-scatter. capstats logs per-call expert
+    # load ratios (drop rate of every cap); cap15/cap20 and coloc run full GSM8K.
+    CONCURRENCIES="128"; SGLANG_PROFILE=0
+    case "${MODE#sglang_final_}" in
+      coloc) AFD_INT8_EXPERTS=1; MAX_REQS=512; SGLANG_GSM8K_LIMIT=1319
+        SERVE_ARGS=(--tp-size 8 --dp-size 4 --ep-size 8) ;;
+      capstats|cap15|cap20)
+        AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
+        MAX_REQS=1024
+        case "${MODE#sglang_final_}" in
+          capstats) AFD_COMPACT_CAP=2.0; AFD_LOG_CAP_STATS=1 ;;
+          cap15) AFD_COMPACT_CAP=1.5; SGLANG_GSM8K_LIMIT=1319 ;;
+          cap20) AFD_COMPACT_CAP=2.0; SGLANG_GSM8K_LIMIT=1319 ;;
+        esac ;;
+      *) echo "unknown final variant $MODE" >&2; exit 2 ;;
+    esac
+    ;;
   sglang_prefillfix_*)
     # sglang_prefillfix_<base|rs>: the final AFD stack at 128 users with the
     # prefill combine as one 64 MB reduce-scatter (base) or 16 MB chunks (rs).
@@ -348,7 +369,7 @@ for d in jax.devices():
 
 if [ "$AFD_N_ATTN" -gt 0 ]; then
   LAUNCH_CMD=(python3 -u /afd/launch_sglang_afd.py "${COMMON_ARGS[@]}" "${SERVE_ARGS[@]}")
-  EXTRA_AFD=(-v "$HERE:/afd:ro" -e "AFD_N_ATTN=$AFD_N_ATTN" -e "AFD_ATTN_TP=$AFD_ATTN_TP" -e "AFD_SKIP_EXP_ATTN=$AFD_SKIP_EXP_ATTN" -e "AFD_LAYOUT=$AFD_LAYOUT" -e "AFD_RS_COMBINE=$AFD_RS_COMBINE" -e "AFD_INT8_EXPERTS=$AFD_INT8_EXPERTS" -e "AFD_PINGPONG=$AFD_PINGPONG" -e "AFD_SKIP_EXP_LMHEAD=$AFD_SKIP_EXP_LMHEAD" -e "AFD_COMPACT_PREFILL=$AFD_COMPACT_PREFILL" -e "AFD_PALLAS_RING_AG=$AFD_PALLAS_RING_AG" -e "AFD_PREFILL_PINGPONG=$AFD_PREFILL_PINGPONG" -e "AFD_RS_CHUNK_MB=$AFD_RS_CHUNK_MB" -e "AFD_RPA_BKV=$AFD_RPA_BKV" -e PYTHONPATH=/afd)
+  EXTRA_AFD=(-v "$HERE:/afd:ro" -e "AFD_N_ATTN=$AFD_N_ATTN" -e "AFD_ATTN_TP=$AFD_ATTN_TP" -e "AFD_SKIP_EXP_ATTN=$AFD_SKIP_EXP_ATTN" -e "AFD_LAYOUT=$AFD_LAYOUT" -e "AFD_RS_COMBINE=$AFD_RS_COMBINE" -e "AFD_INT8_EXPERTS=$AFD_INT8_EXPERTS" -e "AFD_PINGPONG=$AFD_PINGPONG" -e "AFD_SKIP_EXP_LMHEAD=$AFD_SKIP_EXP_LMHEAD" -e "AFD_COMPACT_PREFILL=$AFD_COMPACT_PREFILL" -e "AFD_PALLAS_RING_AG=$AFD_PALLAS_RING_AG" -e "AFD_PREFILL_PINGPONG=$AFD_PREFILL_PINGPONG" -e "AFD_RS_CHUNK_MB=$AFD_RS_CHUNK_MB" -e "AFD_COMPACT_CAP=$AFD_COMPACT_CAP" -e "AFD_LOG_CAP_STATS=$AFD_LOG_CAP_STATS" -e "AFD_RPA_BKV=$AFD_RPA_BKV" -e PYTHONPATH=/afd)
 elif [ "$AFD_INT8_EXPERTS" = 1 ]; then
   LAUNCH_CMD=(python3 -u -m sgl_jax.launch_server "${COMMON_ARGS[@]}" "${SERVE_ARGS[@]}")
   EXTRA_AFD=(-v "$HERE:/afd:ro" -e "AFD_N_ATTN=0" -e "AFD_INT8_EXPERTS=1" -e PYTHONPATH=/afd)
@@ -637,11 +658,13 @@ if [ "${SGLANG_GSM8K_LIMIT:-0}" -gt 0 ]; then
 import concurrent.futures, json, re, sys, urllib.request
 
 model, port, limit, out_path = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-url = f"https://datasets-server.huggingface.co/rows?dataset=openai%2Fgsm8k&config=main&split=test&offset=0&length={min(limit, 100)}"
-rows = json.load(urllib.request.urlopen(url, timeout=60))["rows"]
-if limit > 100:
-    url2 = f"https://datasets-server.huggingface.co/rows?dataset=openai%2Fgsm8k&config=main&split=test&offset=100&length={min(limit - 100, 100)}"
-    rows += json.load(urllib.request.urlopen(url2, timeout=60))["rows"]
+rows = []
+for offset in range(0, limit, 100):
+    url = f"https://datasets-server.huggingface.co/rows?dataset=openai%2Fgsm8k&config=main&split=test&offset={offset}&length={min(limit - offset, 100)}"
+    page = json.load(urllib.request.urlopen(url, timeout=60))["rows"]
+    rows += page
+    if len(page) < min(limit - offset, 100):
+        break
 
 def extract_num(text):
     m = re.search(r"####\s*(-?[\d,]+(?:\.\d+)?)", text)
@@ -675,7 +698,7 @@ def eval_one(row):
 with concurrent.futures.ThreadPoolExecutor(max_workers=32) as pool:
     hits = list(pool.map(eval_one, rows))
 acc = sum(hits) / len(hits) if hits else 0.0
-res = {"n": len(hits), "correct": sum(hits), "accuracy": round(acc, 4)}
+res = {"n": len(hits), "correct": sum(hits), "accuracy": round(acc, 4), "per_question": [int(h) for h in hits]}
 json.dump(res, open(out_path, "w"), indent=2)
 print(f"GSM8K_OK n={len(hits)} correct={sum(hits)} accuracy={acc:.4f}")
 PY
