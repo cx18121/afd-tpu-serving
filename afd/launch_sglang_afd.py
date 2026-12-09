@@ -12,6 +12,24 @@ from sglang_afd_layer import order_devices_2x4_for_afd
 _INSTALLED = False
 
 
+_CAP_LOADS = []
+
+
+def record_cap_load(rank, hits, expected):
+    """Host side of AFD_LOG_CAP_STATS: one expert chip's routed pairs in one
+    compact-prefill call, as a multiple of its average share. Pairs above
+    cap x average are dropped, so these ratios give the drop rate of any cap."""
+    _CAP_LOADS.append(float(hits) / float(expected))
+    if len(_CAP_LOADS) % 1920 == 0:
+        loads = np.asarray(_CAP_LOADS)
+        drop = {c: float(np.maximum(loads - c, 0).sum() / loads.sum()) for c in (1.25, 1.5, 1.75, 2.0)}
+        print(
+            f"AFD_CAP_STATS calls={len(loads)} max={loads.max():.3f} p99={np.quantile(loads, 0.99):.3f} "
+            + " ".join(f"dropped_frac@{c}={v:.2e}" for c, v in drop.items()),
+            flush=True,
+        )
+
+
 def run_local_expert(
     mlp,
     h_real,
@@ -60,12 +78,14 @@ def run_local_expert(
         n_local = w0.shape[0]
         n_real_experts = mlp.num_experts - mlp._afd_expert_offset
         n_exp_chips = max(1, n_real_experts // n_local)
-        cap = int(n_tok * top_k // n_exp_chips * 2.0)
+        cap = int(n_tok * top_k // n_exp_chips * float(os.environ.get("AFD_COMPACT_CAP", "2.0")))
         if cap < n_tok * top_k:
             flat_ids = ids_shifted.reshape(-1)
             local_start = rank * n_local
             local_mask = (flat_ids >= local_start) & (flat_ids < local_start + n_local)
             n_local_hits = jnp.sum(local_mask, dtype=jnp.int32)
+            if os.environ.get("AFD_LOG_CAP_STATS", "0") == "1":
+                jax.debug.callback(record_cap_load, rank, n_local_hits, n_tok * top_k / n_exp_chips)
             sort_key = jnp.where(local_mask, flat_ids - local_start, n_local)
             order = jnp.argsort(sort_key, stable=True)
             compact_idx = order[:cap]
@@ -225,19 +245,25 @@ def install_afd_patches(
     mu_mod.create_device_mesh = afd_create_device_mesh
     sched_mod.create_device_mesh = afd_create_device_mesh
 
+    # Keep sglang-jax's own assignment (in-flight prefill counted, per-rank cap,
+    # deferral when every rank is full) and only restrict it to attention ranks.
+    orig_select_dp = sched_mod.Scheduler.select_dp_for_request
+    orig_dp_eligible = sched_mod.Scheduler._dp_load_and_eligible
+
     def afd_select_dp_for_request(self, recv_reqs):
-        counts = [len(self.running_batch.reqs_info[r].reqs) for r in range(n_attn_dp)]
-        for req in self.waiting_queue:
-            if req.dp_rank is not None and 0 <= req.dp_rank < n_attn_dp:
-                counts[req.dp_rank] += 1
-        for req in recv_reqs:
-            if getattr(req, "dp_rank", None) is None or req.dp_rank >= n_attn_dp:
-                best = min(range(n_attn_dp), key=lambda r: (counts[r], r))
-                req.dp_rank = best
-                counts[best] += 1
-        return recv_reqs
+        if self.dp_schedule_policy == "round_robin":
+            raise RuntimeError("AFD needs a load-based dp_schedule_policy; round_robin would route to expert ranks")
+        for req in recv_reqs or []:
+            if getattr(req, "dp_rank", None) is not None and req.dp_rank >= n_attn_dp:
+                req.dp_rank = None
+        return orig_select_dp(self, recv_reqs)
+
+    def afd_dp_load_and_eligible(self, extra_counts, extra_token_counts):
+        eligible, counts, token_counts = orig_dp_eligible(self, extra_counts, extra_token_counts)
+        return [r for r in eligible if r < n_attn_dp], counts, token_counts
 
     sched_mod.Scheduler.select_dp_for_request = afd_select_dp_for_request
+    sched_mod.Scheduler._dp_load_and_eligible = afd_dp_load_and_eligible
 
     if skip_exp_attn:
         orig_rpa = fa_mod.ragged_paged_attention_v3
