@@ -1,0 +1,1 @@
+AFD_CAP_STATS calls=24960 max=3.500 p99=2.045 dropped_frac@1.25=7.84e-02 dropped_frac@1.5=2.96e-02 dropped_frac@1.75=1.01e-02 dropped_frac@2.0=2.74e-03
