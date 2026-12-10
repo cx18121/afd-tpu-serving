@@ -314,7 +314,7 @@ def install_pingpong_patch(qwen3_mod, fa_mod, n_attn: int):
                 kv_off = cu_kv_loc[half]
                 cu_kv1 = cu_kv_loc[half:] - kv_off
                 pages0 = pages_loc
-                pages1 = jnp.roll(pages_loc, -kv_off, axis=0)
+                pages1 = jnp.roll(pages_loc, -(kv_off // page_size), axis=0)
                 dist0 = jnp.minimum(dist_loc, half)
                 dist1 = jnp.maximum(dist_loc - half, 0)
                 return h0, h1, pos0, pos1, seq0, seq1, pages0, pages1, cu_q0, cu_q1, cu_kv0, cu_kv1, dist0, dist1
