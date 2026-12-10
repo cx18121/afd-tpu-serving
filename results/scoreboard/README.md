@@ -82,3 +82,7 @@ spreads stay at 1.3% or less, except decode-heavy at 16 and 128 users.
 
 62 problems were solved only by vLLM and 17 only by AFD (McNemar z = 5.1). This
 matches the gap found in `final_cap/` between AFD and sglang-jax colocated.
+
+Superseded: the gap was a decode ping-pong page-offset bug, fixed afterwards. With the
+fix, AFD scores 1,204 after a chat sweep, level with vLLM (z = 1.3), and chat throughput
+is unchanged. See `acc_bisect/`.

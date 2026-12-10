@@ -24,4 +24,5 @@ Paired GSM8K (problems solved by only one of the two):
 | cap 1.5 vs cap 2.0 | 47 | 51 | 0.3 |
 
 AFD is about 3 points less accurate than colocated, independent of the cap
-(short GSM8K prompts rarely trigger compact prefill). Cause not yet found.
+(short GSM8K prompts rarely trigger compact prefill). Cause found later: a decode
+ping-pong page-offset bug, fixed in `afd/sglang_pingpong.py` (see `acc_bisect/`).

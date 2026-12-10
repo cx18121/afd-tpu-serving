@@ -222,6 +222,34 @@ case "$MODE" in
       *) echo "unknown score workload $MODE" >&2; exit 2 ;;
     esac
     ;;
+  sglang_acc_*)
+    # sglang_acc_<coloc|s1|s2|s3|s4>: full GSM8K only, to find which AFD component
+    # costs accuracy. s1 is minimal AFD (role split, INT8 experts, reduce-scatter
+    # return); each later stage adds components until s4 is the scoreboard stack.
+    CONCURRENCIES=""; SGLANG_PROFILE=0; SGLANG_GSM8K_LIMIT=1319; MAX_REQS=512
+    stage=${MODE#sglang_acc_}
+    case "$stage" in
+      coloc) AFD_INT8_EXPERTS=1; SERVE_ARGS=(--tp-size 8 --dp-size 4 --ep-size 8) ;;
+      s1|s2|s3|s4) AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1 ;;
+      *) echo "unknown accuracy stage $MODE" >&2; exit 2 ;;
+    esac
+    case "$stage" in s2|s3|s4) AFD_PINGPONG=1 ;; esac
+    case "$stage" in s3|s4) AFD_SKIP_EXP_LMHEAD=1; AFD_PALLAS_RING_AG=1 ;; esac
+    case "$stage" in s4) AFD_COMPACT_PREFILL=1; AFD_PREFILL_PINGPONG=1; AFD_COMPACT_CAP=2.0 ;; esac
+    ;;
+  sglang_accstate_*)
+    # sglang_accstate_<stage>_<max reqs>: full GSM8K on the fresh server, then one
+    # chat sweep, then full GSM8K again on the same server. Stages as in
+    # sglang_acc_*. Finds which component loses accuracy only after load.
+    AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1
+    CONCURRENCIES="16 64 128 256 384 512"; SGLANG_PROFILE=0; GSM8K_FRESH=1; SGLANG_GSM8K_LIMIT=1319
+    stage=${MODE#sglang_accstate_}; stage=${stage%_*}
+    case "$stage" in s1|s2|s3|s4) ;; *) echo "unknown accstate stage $MODE" >&2; exit 2 ;; esac
+    case "$stage" in s2|s3|s4) AFD_PINGPONG=1 ;; esac
+    case "$stage" in s3|s4) AFD_SKIP_EXP_LMHEAD=1; AFD_PALLAS_RING_AG=1 ;; esac
+    case "$stage" in s4) AFD_COMPACT_PREFILL=1; AFD_PREFILL_PINGPONG=1; AFD_COMPACT_CAP=2.0 ;; esac
+    MAX_REQS=${MODE##*_}
+    ;;
   sglang_final_*)
     # sglang_final_<capstats|cap15|cap20|coloc>: chat at 128 users with the
     # scheduler fix and chunked reduce-scatter. capstats logs per-call expert
@@ -491,6 +519,12 @@ run_bench() {
   python3 "$HERE/bench_client.py" "$MODEL" "$PORT" "$c" "$n" "$out_file" "$INPUT_LEN" "$OUTPUT_LEN"
 }
 
+if [ "${GSM8K_FRESH:-0}" = 1 ]; then
+  echo "$(date -Is) running GSM8K on the fresh server"
+  python3 "$HERE/gsm8k_client.py" "$MODEL" "$PORT" 1319 "$RESULTS/gsm8k_fresh.json"
+  upload_results
+fi
+
 # Warmup small + large batch.
 run_bench 4 8 "$RESULTS/warmup_c4.json" >/dev/null 2>&1 || true
 rm -f "$RESULTS/warmup_c4.json"
@@ -644,6 +678,11 @@ print(f"PROFILE_SUMMARY_OK traces={len(summary)}")
 PY
 fi
 
+if [ "${SGLANG_GSM8K_LIMIT:-0}" -gt 0 ]; then
+  echo "$(date -Is) running GSM8K (limit=$SGLANG_GSM8K_LIMIT)"
+  python3 "$HERE/gsm8k_client.py" "$MODEL" "$PORT" "$SGLANG_GSM8K_LIMIT" "$RESULTS/gsm8k.json" || echo "WARN: gsm8k eval failed"
+fi
+
 if [ "$AFD_N_ATTN" -gt 0 ]; then
   python3 - "$SERVER_LOG" "$AFD_N_ATTN" "$AFD_ATTN_TP" <<'PY'
 import re, sys
@@ -665,11 +704,6 @@ if bad:
     raise SystemExit(f"AFD_VERIFY_FAILED: expert DP ranks served requests (expected 0 for idx>={n_attn_dp}): {bad[:3]}")
 print(f"AFD_VERIFY_OK: AFD_PATCH_ACTIVE present and all {len(dp_lines)} DP samples had 0 reqs on expert ranks >= {n_attn_dp}")
 PY
-fi
-
-if [ "${SGLANG_GSM8K_LIMIT:-0}" -gt 0 ]; then
-  echo "$(date -Is) running GSM8K (limit=$SGLANG_GSM8K_LIMIT)"
-  python3 "$HERE/gsm8k_client.py" "$MODEL" "$PORT" "$SGLANG_GSM8K_LIMIT" "$RESULTS/gsm8k.json" || echo "WARN: gsm8k eval failed"
 fi
 
 docker rm -f "$CONTAINER" >/dev/null
