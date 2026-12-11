@@ -1,0 +1,26 @@
+TPU:7 step 1: 377.6 ms for 16384 tokens = 188.8 ms per 8,192 (steps found: [378, 378, 377, 378])
+
+per 8,192 tokens:
+     44.4 ms  reassembly (scatter-add)
+     38.6 ms  expert matmuls
+     30.4 ms  combine collective
+     26.5 ms  gather rows
+     18.4 ms  expert elementwise (weighting, SiLU*up)
+     17.0 ms  dispatch collective
+     10.0 ms  other
+      3.2 ms  routing sort
+      0.2 ms  embedding lookup
+
+top ops (ms per 8,192 tokens):
+     44.4  scatter_custom_fusion
+     30.4  reduce_scatter
+     26.7  gather_fusion
+     25.0  gmm_v2-g_32-m_32768-k_2048-n_768-tm_64-tk_2048-t
+     17.0  all-gather
+     13.6  gmm_v2-g_32-m_32768-k_768-n_2048-tm_64-tk_768-tn
+     13.4  convert_multiply_fusion
+      5.0  multiply_multiply_fusion
+      3.2  sort
+      2.5  copy-done
+      2.2  concatenate
+      1.9  fusion

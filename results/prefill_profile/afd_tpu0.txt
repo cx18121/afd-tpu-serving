@@ -1,0 +1,22 @@
+TPU:0 step 1: 378.0 ms for 16384 tokens = 189.0 ms per 8,192 (steps found: [378, 378, 378, 378])
+
+per 8,192 tokens:
+    137.9 ms  combine collective
+     34.4 ms  other
+     16.6 ms  dispatch collective
+      0.1 ms  embedding lookup
+      0.0 ms  gather rows
+
+top ops (ms per 8,192 tokens):
+    137.9  reduce_scatter
+     16.6  all-gather
+     10.4  RPAm-p_128-bq_32_32-bkv_1024_512
+      6.0  fusion
+      4.9  copy_bitcast_fusion
+      4.4  copy
+      2.1  convert_bitcast_fusion
+      1.2  multiply_reduce_fusion
+      1.0  top_k
+      0.9  multiply_subtract_fusion
+      0.9  pad_maximum_fusion
+      0.6  reshape

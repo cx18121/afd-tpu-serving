@@ -47,6 +47,22 @@ case "$STEP" in
       /afd/jax_role_test.py --out /out --splits 4,2 --tokens 1,8,32,128 --work 40 \
       2>&1 | tee "$W/logs/$STEP.log"
     ;;
+  afd_bench_moe)
+    # One-chip microbenchmark of the compact-prefill expert path (afd/bench_prefill_moe.py)
+    # in the sglang-jax image AFD serves with.
+    SGLANG_IMAGE="${SGLANG_IMAGE:-lmsysorg/sglang-jax:v0.1.0rc0}"
+    docker image inspect "$SGLANG_IMAGE" >/dev/null 2>&1 || timeout 1800 docker pull "$SGLANG_IMAGE"
+    docker rm -f afd-test >/dev/null 2>&1 || true
+    timeout 2700 docker run --rm --name afd-test \
+      --privileged --net=host -v /dev/shm:/dev/shm --shm-size 150gb \
+      --ulimit nofile=1048576:1048576 \
+      -v "$HERE/bench_prefill_moe.py:/afd/bench_prefill_moe.py:ro" \
+      -v "$W/results/$STEP:/out" \
+      -e PYTHONUNBUFFERED=1 \
+      --entrypoint python3 "$SGLANG_IMAGE" \
+      /afd/bench_prefill_moe.py --out /out \
+      2>&1 | tee "$W/logs/$STEP.log"
+    ;;
   *) echo "unknown AFD step $STEP" >&2; exit 2 ;;
 esac
 
