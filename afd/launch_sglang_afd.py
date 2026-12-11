@@ -1,3 +1,5 @@
+import dataclasses
+import functools
 import math
 import os
 import sys
@@ -28,6 +30,28 @@ def record_cap_load(rank, hits, expected):
             + " ".join(f"dropped_frac@{c}={v:.2e}" for c, v in drop.items()),
             flush=True,
         )
+
+
+def gmm_compute_with_tile_m(mlp, *args):
+    """mlp._gmm_compute with the v2 GMM kernel's row tile forced to AFD_PREFILL_TILE_M.
+    With INT8 experts the auto-tiler picks tile_m 64; on v6e, 256 runs the compact-prefill
+    expert matmuls 36% faster with the same math (afd/bench_prefill_moe.py)."""
+    tile_m = int(os.environ.get("AFD_PREFILL_TILE_M", "256"))
+    if tile_m <= 0:
+        return mlp._gmm_compute(*args)
+    from sgl_jax.srt.kernels.gmm.megablox_gmm_kernel import gmm_v2
+
+    def tiles(lhs_dtype, rhs_dtype, dims, vmem_limit_bytes):
+        t = gmm_v2.calculate_tiling(lhs_dtype, rhs_dtype, dims, vmem_limit_bytes)
+        return dataclasses.replace(t, tile_m=tile_m) if dims.size_m >= tile_m else t
+
+    moe_mod = sys.modules[type(mlp).__module__]
+    orig_gmm = moe_mod.gmm
+    moe_mod.gmm = functools.partial(orig_gmm, v2_tile_info=tiles)
+    try:
+        return mlp._gmm_compute(*args)
+    finally:
+        moe_mod.gmm = orig_gmm
 
 
 def run_local_expert(
@@ -93,7 +117,8 @@ def run_local_expert(
             local_eids = jnp.where(local_mask, flat_ids - local_start, n_local)
             group_sizes = jnp.bincount(local_eids[compact_idx], length=n_local + 1).astype(jnp.int32)
             group_offset = jnp.zeros_like(mlp._dispatch(group_sizes, rank))
-            inter = mlp._gmm_compute(
+            inter = gmm_compute_with_tile_m(
+                mlp,
                 h_real,
                 compact_tok,
                 group_sizes,
