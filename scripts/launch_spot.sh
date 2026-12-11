@@ -46,6 +46,13 @@ for round in $(seq 1 "$ROUNDS"); do
         echo "$(date +%T) round $round $z: $(grep -E 'Refusing|ERROR|Quota' "$log" | head -1 | cut -c1-160)"
         # Refused by our chip limit or an expired login: stop rather than spin.
         grep -qE 'Refusing|eauthentication' "$log" && { rm -f "$log"; exit 1; }
+        # A failed create can leave the instance in STAGING for a minute, which
+        # the next zone's chip-limit check would count. Wait for it to go.
+        for _ in $(seq 1 12); do
+          gcloud compute instances list --filter="name=$name" --format='value(name)' 2>/dev/null \
+            | grep -q . || break
+          sleep 15
+        done
         ;;
     esac
     rm -f "$log"
