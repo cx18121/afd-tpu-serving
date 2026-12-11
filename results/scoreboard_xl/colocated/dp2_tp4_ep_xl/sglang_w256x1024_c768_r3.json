@@ -1,0 +1,15 @@
+{
+  "concurrency": 768,
+  "completed": 768,
+  "failed": 0,
+  "duration_s": 48.39476542000011,
+  "total_output_tokens": 786432,
+  "ended_early": 0,
+  "streamed_chunks": 784601,
+  "output_throughput": 16250.352557241473,
+  "mean_ttft_ms": 1714.9185024127487,
+  "p99_ttft_ms": 3331.579239000348,
+  "mean_tpot_ms": 44.324312714498824,
+  "p99_tpot_ms": 45.57091917008766,
+  "per_user_tok_s": 22.5609815191312
+}

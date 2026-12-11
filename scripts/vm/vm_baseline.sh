@@ -10,14 +10,15 @@
 # its max run duration mid-sweep still leaves the finished results behind.
 # Writes $VM_WORKDIR/logs/<mode>.status as RUNNING, DONE, or FAILED.
 set -Eeuo pipefail
+ulimit -n 65536 2>/dev/null || true
 source "$(dirname "$0")/config.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-MODE=${1:?usage: vm_baseline.sh smoke|tp8_ep|dp2_tp4_ep|tp4_ep|tp8_ep_hi|dp2_tp4_ep_hi}
+MODE=${1:?usage: vm_baseline.sh smoke|tp8_ep|dp2_tp4_ep|tp4_ep|tp8_ep_hi|dp2_tp4_ep_hi|dp2_tp4_ep_xl}
 # <layout>_hi: the same vLLM layout with room for 512 concurrent requests,
 # measured with the sglang-jax client (afd/bench_client.py) and its prompt
 # counts, so the numbers compare directly with the sglang-jax AFD runs.
-LAYOUT=${MODE%_hi}
+LAYOUT=${MODE%_hi}; LAYOUT=${LAYOUT%_xl}
 W=$VM_WORKDIR
 STATUS_FILE=$W/logs/$MODE.status
 CONTAINER=afd-vllm
@@ -48,6 +49,7 @@ MAX_NUM_SEQS=128
 MAX_MODEL_LEN=4096
 if [ "$LAYOUT" != "$MODE" ]; then
   MAX_NUM_SEQS=$([ "$LAYOUT" = dp2_tp4_ep ] && echo 256 || echo 512)
+  [ "$MODE" = "${LAYOUT}_xl" ] && MAX_NUM_SEQS=$([ "$LAYOUT" = dp2_tp4_ep ] && echo 512 || echo 1024)
   MAX_MODEL_LEN=8192   # one setting for all three workloads, incl. 4096 in + 256 out
 fi
 MOE_ARGS=(--enable-expert-parallel --attention-backend CUSTOM
@@ -107,6 +109,12 @@ if [ "$LAYOUT" != "$MODE" ]; then
   WARMUPS="4:8 512:512"
   PROFILE_CONCURRENCY=""
   GSM8K_FULL=1319
+  if [ "$MODE" = "${LAYOUT}_xl" ]; then
+    # Above the scoreboard grid: long prompt and decode-heavy at 512 to 1,024
+    # users, with room for 1,024 running requests.
+    WORKLOADS="4096:256 256:1024"
+    CONCURRENCIES="512 768 1024"
+  fi
 fi
 
 case "$MODE" in

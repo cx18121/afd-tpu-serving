@@ -215,10 +215,15 @@ case "$MODE" in
     # dp2_tp4_ep_hi. chat also runs full GSM8K.
     AFD_N_ATTN=4; AFD_SKIP_EXP_ATTN=1; AFD_LAYOUT=row_snake; AFD_RS_COMBINE=1; AFD_INT8_EXPERTS=1; AFD_PINGPONG=1; AFD_SKIP_EXP_LMHEAD=1; AFD_COMPACT_PREFILL=1; AFD_PALLAS_RING_AG=1; AFD_PREFILL_PINGPONG=1
     AFD_COMPACT_CAP=2.0; MAX_REQS=1024; CONCURRENCIES="16 64 128 256 384 512"; SGLANG_PROFILE=0
-    case "${MODE#sglang_score_afd_}" in
+    # <workload>_xl: 512 to 1,024 users, above the scoreboard grid.
+    # --max-running-requests is split over all 8 DP ranks but only the 4
+    # attention ranks take requests, so 2048 lets 1,024 run (256 per rank).
+    workload=${MODE#sglang_score_afd_}
+    [ "${workload%_xl}" != "$workload" ] && { CONCURRENCIES="512 768 1024"; MAX_REQS=2048; }
+    case "${workload%_xl}" in
       chat) INPUT_LEN=1024; OUTPUT_LEN=256; SGLANG_GSM8K_LIMIT=1319 ;;
       4k) INPUT_LEN=4096; OUTPUT_LEN=256 ;;
-      dec) INPUT_LEN=256; OUTPUT_LEN=1024 ;;
+      dec) INPUT_LEN=256; OUTPUT_LEN=1024; [ "${workload%_xl}" != "$workload" ] && SGLANG_GSM8K_LIMIT=1319 ;;
       *) echo "unknown score workload $MODE" >&2; exit 2 ;;
     esac
     ;;
