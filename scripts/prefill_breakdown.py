@@ -28,6 +28,8 @@ def category(name, long_name):
         return "combine collective"
     if name.startswith("all-gather"):
         return "dispatch collective"
+    if name.startswith("collective-permute"):
+        return "point-to-point (collective-permute)"
     if name.startswith("gather"):
         return "embedding lookup" if f"[{VOCAB}," in long_name else "gather rows"
     if name.startswith("sort"):

@@ -47,20 +47,23 @@ case "$STEP" in
       /afd/jax_role_test.py --out /out --splits 4,2 --tokens 1,8,32,128 --work 40 \
       2>&1 | tee "$W/logs/$STEP.log"
     ;;
-  afd_bench_moe)
-    # One-chip microbenchmark of the compact-prefill expert path (afd/bench_prefill_moe.py)
-    # in the sglang-jax image AFD serves with.
+  afd_bench_moe|afd_bench_ici)
+    # One-process benchmarks in the sglang-jax image AFD serves with:
+    # afd/bench_prefill_moe.py (one chip) and afd/bench_ici.py (all 8 chips).
     SGLANG_IMAGE="${SGLANG_IMAGE:-lmsysorg/sglang-jax:v0.1.0rc0}"
     docker image inspect "$SGLANG_IMAGE" >/dev/null 2>&1 || timeout 1800 docker pull "$SGLANG_IMAGE"
+    curl -sf -H 'Metadata-Flavor: Google' \
+      "http://metadata.google.internal/computeMetadata/v1/instance/attributes/tpu-env" \
+      > "$W/results/$STEP/tpu-env.txt" || echo "no tpu-env metadata" > "$W/results/$STEP/tpu-env.txt"
+    script=$([ "$STEP" = afd_bench_ici ] && echo bench_ici.py || echo bench_prefill_moe.py)
     docker rm -f afd-test >/dev/null 2>&1 || true
     timeout 2700 docker run --rm --name afd-test \
       --privileged --net=host -v /dev/shm:/dev/shm --shm-size 150gb \
       --ulimit nofile=1048576:1048576 \
-      -v "$HERE/bench_prefill_moe.py:/afd/bench_prefill_moe.py:ro" \
-      -v "$W/results/$STEP:/out" \
-      -e PYTHONUNBUFFERED=1 \
+      -v "$HERE:/afd:ro" -v "$W/results/$STEP:/out" \
+      -e PYTHONUNBUFFERED=1 -e PYTHONPATH=/afd \
       --entrypoint python3 "$SGLANG_IMAGE" \
-      /afd/bench_prefill_moe.py --out /out \
+      "/afd/$script" --out /out \
       2>&1 | tee "$W/logs/$STEP.log"
     ;;
   *) echo "unknown AFD step $STEP" >&2; exit 2 ;;
